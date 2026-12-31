@@ -73,17 +73,16 @@ class DashArtTest(unittest.TestCase):
             mean = sum(out.tobytes()) / (64 * 64)
             self.assertAlmostEqual(mean, tone, delta=4)
 
-    def test_new_scene_is_one_full_update_without_a_clear(self):
+    def test_new_scene_is_one_clear_and_one_draw(self):
         panel = mock.Mock()
         modes = SimpleNamespace(DisplayModes=SimpleNamespace(GLD16="GLD16"))
-        with mock.patch.object(driver_module, "IT8951_AVAILABLE", True), mock.patch.object(driver_module, "constants", modes, create=True):
-            driver = object.__new__(driver_module.IT8951Driver)
-            driver.settings, driver.logger, driver.display = self.settings, mock.Mock(), panel
-            driver.mock_mode, driver.hardware_initialized = False, True
+        with mock.patch.object(driver_module, "IT8951_AVAILABLE", True), mock.patch.object(driver_module, "constants", modes, create=True), \
+                mock.patch.object(driver_module.IT8951Driver, "_init_display"):
+            driver = driver_module.IT8951Driver(mock.MagicMock(display_width=200, display_height=100))
+            driver.mock_mode, driver.hardware_initialized, driver.display = False, True, panel
             self.assertTrue(driver.update_scene(Image.new("L", (200, 100), 90)))
-        panel.draw_full.assert_called_once_with("GLD16")
-        panel.clear.assert_not_called()
-        panel.draw_partial.assert_not_called()
+        drawing = [c for c in panel.method_calls if c[0] in ("clear", "draw_full", "draw_partial")]
+        self.assertEqual(drawing, [mock.call.clear(), mock.call.draw_full("GLD16")])
 
     def test_end_of_an_animation_is_cleaned_only_once(self):
         self.store.submit("flicker", self.frames(3), 0.5, 0.1)

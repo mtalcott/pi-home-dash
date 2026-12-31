@@ -208,15 +208,12 @@ class IT8951Driver:
             return False
 
     def update_scene(self, image: Image.Image) -> bool:
-        """Draw a new picture with one full-screen GLD16 update.
+        """Draw a new picture on a clean screen: one clear, then one GLD16 draw.
 
-        There is no separate clear first. GC16 did not render well here on the
-        real screen, so this uses the same waveform as the dashboard's full refresh.
+        Single updates without the clear were tried on the real screen. GC16 did
+        not render well, and GLD16 left the previous picture showing through.
         """
-        if self.mock_mode or not IT8951_AVAILABLE:
-            return self.update(image, force_full_refresh=True)
-        self.last_update_time = time.time()
-        return self.direct_full_refresh(image, 'GLD16')
+        return self.update(image, force_full_refresh=True)
 
     def _process_image(self, image: Image.Image) -> Image.Image:
         """Process image for optimal display on IT8951."""
