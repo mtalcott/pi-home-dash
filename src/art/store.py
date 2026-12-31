@@ -1,8 +1,11 @@
 """Hand-off between the dash_art command and the running dashboard.
 
-The command writes ready-to-show frames plus a manifest, then points now.json at
-them. The dashboard process, which owns the display, polls now.json. Neither side
-needs the other to be running.
+The command writes ready-to-show frames, then points now.json at them. The
+dashboard process, which owns the display, polls now.json. Neither side needs the
+other to be running.
+
+One request holds one or more items. now.json is read on every frame, so it stays
+small: the frame list of item 0 is in <id>/000.json, item 1 in <id>/001.json, etc.
 """
 
 import json
@@ -39,34 +42,68 @@ class ArtStore:
         show_for and animate_for are seconds, or None for no limit. Returns the
         number of frames.
         """
+        return self.submit_items(title, [(title, frames)], show_for, animate_for)[0]
+
+    def submit_items(self, title, items, show_for, animate_for, each=None, playlist=None, shuffle=False):
+        """Queue items of (title, frames), replacing any current art.
+
+        With each, the items take turns for that many seconds. Nothing is queued
+        if an item fails. Returns the number of frames in each item.
+        """
         art_id = uuid.uuid4().hex[:12]
         folder = self.root / art_id
         folder.mkdir(parents=True)
-        names = []
+        titles, counts = [], []
         try:
-            for i, (image, ms) in enumerate(frames):
-                name = f"{i:04d}.png"
-                image.save(folder / name)
-                names.append([name, ms])
+            for number, (item_title, frames) in enumerate(items):
+                names = []
+                for i, (image, ms) in enumerate(frames):
+                    name = f"{number:03d}-{i:04d}.png"
+                    image.save(folder / name)
+                    names.append([name, ms])
+                (folder / f"{number:03d}.json").write_text(json.dumps(names), encoding="utf-8")
+                titles.append(item_title)
+                counts.append(len(names))
+            if not titles:
+                raise ValueError("There is nothing to show")
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise
         self._write_json(self.now_path, {
             "id": art_id,
             "title": title,
-            "frames": names,
+            "items": titles,
+            "playlist": playlist,
+            "each": each,
+            "shuffle": shuffle,
             "until": None if show_for is None else time.time() + show_for,
             "animate_for": animate_for,
         })
         for old in self.root.iterdir():
             if old.is_dir() and old.name != art_id:
                 shutil.rmtree(old, ignore_errors=True)
-        return len(names)
+        return counts
+
+    def submit_live(self, title, piece, show_for):
+        """Queue a piece that the dashboard draws itself, from the current time."""
+        self._write_json(self.now_path, {
+            "id": uuid.uuid4().hex[:12],
+            "title": title,
+            "items": [title],
+            "live": piece,
+            "until": None if show_for is None else time.time() + show_for,
+        })
+
+    def load_item(self, request, number):
+        """Read one item as a list of (compressed image, seconds)."""
+        folder = self.root / request["id"]
+        names = json.loads((folder / f"{number:03d}.json").read_text(encoding="utf-8"))
+        return [((folder / name).read_bytes(), ms / 1000) for name, ms in names]
 
     def current(self):
         """The active request, or None. Expired requests count as none."""
         request = self._read_json(self.now_path)
-        if not request or not request.get("id") or not request.get("frames"):
+        if not request or not request.get("id") or not request.get("items"):
             return None
         until = request.get("until")
         if until is not None and time.time() >= until:

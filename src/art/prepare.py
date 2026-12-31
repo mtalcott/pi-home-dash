@@ -30,6 +30,14 @@ def load_piece(name):
     return module
 
 
+def open_piece(name, settings, fit="contain", gray=False):
+    """Return (title, full-screen frames) for a named piece. GRAY = True in a piece turns grays on."""
+    piece = load_piece(name)
+    left, top, right, bottom = settings.visible_box
+    frames = piece.render(right - left, bottom - top)
+    return piece.TITLE, compose(frames, settings, fit=fit, gray=gray or getattr(piece, "GRAY", False))
+
+
 def load_file(path):
     """Yield an image or animation as (grayscale image, milliseconds)."""
     with Image.open(path) as source:
@@ -66,12 +74,15 @@ def compose(frames, settings, fit="contain", gray=False, background=None):
     """Fit frames inside the visible area and yield full-screen frames.
 
     Works one frame at a time, because a full set would not fit in a Pi's memory.
+    gray is True, False, or "stills" to use grays only when there is one frame.
     """
     frames = iter(frames)
     start = list(itertools.islice(frames, 2))
     if not start:
         raise ValueError("There is nothing to show")
     animated = len(start) > 1
+    if gray == "stills":
+        gray = not animated
     if animated and gray:
         raise ValueError("Animations must be black and white, because the fast screen mode has no grays")
     left, top, right, bottom = settings.visible_box

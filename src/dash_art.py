@@ -10,9 +10,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from art import prepare
+from art.playlist import PlaylistStore
 from art.store import ArtStore
 from config.settings import Settings
 
+# Every turn starts with a full refresh, which flashes the whole screen.
+MIN_TURN_SECONDS = 10
 SIDES = ("LEFT", "TOP", "RIGHT", "BOTTOM")
 
 
@@ -24,6 +27,13 @@ def duration(text):
     if not match:
         raise argparse.ArgumentTypeError(f"{text!r} is not a time such as 45s, 5m, 2h, or forever")
     return float(match[1]) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[match[2]]
+
+
+def turn_length(text):
+    seconds = duration(text)
+    if seconds is None or seconds < MIN_TURN_SECONDS:
+        raise argparse.ArgumentTypeError(f"must be a time of at least {MIN_TURN_SECONDS}s")
+    return seconds
 
 
 def inset(text):
@@ -45,12 +55,34 @@ def load_art(args, settings):
     """Return (title, full-screen frames) for a file or a named piece."""
     path = Path(args.art)
     if path.is_file():
-        title, frames = path.stem, prepare.load_file(path)
-    else:
-        piece = prepare.load_piece(args.art)
-        left, top, right, bottom = settings.visible_box
-        title, frames = piece.TITLE, piece.render(right - left, bottom - top)
-    return title, prepare.compose(frames, settings, fit=args.fit, gray=args.gray)
+        return path.stem, prepare.compose(prepare.load_file(path), settings, fit=args.fit, gray=args.gray)
+    return prepare.open_piece(args.art, settings, fit=args.fit, gray=args.gray)
+
+
+def announced(items, total):
+    """Pass items through, saying which one is being prepared."""
+    for number, (title, frames) in enumerate(items, 1):
+        print(f"Preparing {number}/{total}: {title}", flush=True)
+        yield title, frames
+
+
+def run_playlist(args, settings, store):
+    playlists = PlaylistStore(settings)
+    if args.action == "save":
+        replaced = playlists.save(args.name, args.items, fit=args.fit, gray=args.gray)
+        print(f"{'Replaced' if replaced else 'Saved'} {args.name}: {', '.join(playlists.titles(args.name))}")
+    elif args.action == "list":
+        print("\n".join(f"{name}: {', '.join(playlists.titles(name))}" for name in playlists.names())
+              or "No playlists yet")
+    elif args.action == "remove":
+        playlists.remove(args.name)
+        print(f"Removed {args.name}")
+    elif args.action == "play":
+        items = announced(playlists.open_items(args.name, settings), len(playlists.titles(args.name)))
+        count = len(store.submit_items(args.name, items, args.show_for, args.animate_for, each=args.each,
+                                       playlist=args.name, shuffle=args.shuffle))
+        print(f"Queued {args.name} ({count} item{'s' if count > 1 else ''}). "
+              "The dashboard picks it up when its current update ends.")
 
 
 def save_area(settings, values):
@@ -82,6 +114,27 @@ def main(argv=None):
                       help="how long to animate before resting on a still frame (default: 5m)")
     preview = art_command("preview", "save what the visible area will show, without using the display")
     preview.add_argument("output", type=Path, help="a .gif or .png file")
+
+    playlist = commands.add_parser("playlist", help="save lists of art and play them in a loop")
+    actions = playlist.add_subparsers(dest="action", required=True)
+    save = actions.add_parser("save", help="save a playlist, replacing one with the same name")
+    save.add_argument("name")
+    save.add_argument("items", nargs="+", metavar="item", help="a piece name or an image file, which is copied")
+    save.add_argument("--fit", choices=("contain", "cover"), default="contain",
+                      help="contain shows everything, cover fills the area and crops")
+    save.add_argument("--gray", action="store_true", help="use 16 grays for the still image files")
+    actions.add_parser("list", help="list the saved playlists")
+    actions.add_parser("remove", help="delete a saved playlist").add_argument("name")
+    play = actions.add_parser("play", help="loop through a playlist")
+    play.add_argument("name")
+    play.add_argument("--each", type=turn_length, default=duration("10m"),
+                      help="how long each item stays up (default: 10m)")
+    play.add_argument("--animate-for", type=duration, default=duration("5m"),
+                      help="how long an item animates before resting on a still frame (default: 5m)")
+    play.add_argument("--for", dest="show_for", type=duration, default=None,
+                      help="how long to keep playing, such as 3h or forever (default: forever)")
+    play.add_argument("--shuffle", action="store_true", help="mix the order on every pass")
+
     commands.add_parser("stop", help="stop the art and bring the dashboard back")
     commands.add_parser("status", help="say what is showing")
     commands.add_parser("list", help="list the pieces in art/pieces")
@@ -94,10 +147,16 @@ def main(argv=None):
     settings = load_settings()
     store = ArtStore(settings)
 
-    if args.command == "show":
+    if args.command == "show" and not Path(args.art).is_file() and hasattr(prepare.load_piece(args.art), "live"):
+        title = prepare.load_piece(args.art).TITLE
+        store.submit_live(title, args.art, args.show_for)
+        print(f"Queued {title}, which follows the clock. The dashboard picks it up when its current update ends.")
+    elif args.command == "show":
         title, frames = load_art(args, settings)
         count = store.submit(title, frames, args.show_for, args.animate_for)
         print(f"Queued {title} ({count} frame{'s' if count > 1 else ''}). The dashboard picks it up when its current update ends.")
+    elif args.command == "playlist":
+        run_playlist(args, settings, store)
     elif args.command == "preview":
         _, frames = load_art(args, settings)
         crops = [(image.crop(settings.visible_box), ms) for image, ms in frames]
@@ -130,7 +189,11 @@ def main(argv=None):
         else:
             left = "until stopped" if request["until"] is None else \
                 f"for another {max(0, request['until'] - time.time()) / 60:.0f} min"
-            print(f"Art: {request['title']}, {left}")
+            kind = "Playlist" if request.get("playlist") else "Art"
+            print(f"{kind}: {request['title']}, {left}")
+            if status and status.get("id") == request["id"] and status.get("item"):
+                position = f" ({status['position']})" if status.get("position") else ""
+                print(f"Now showing: {status['item']}{position}")
         if status:
             print("Last report from the dashboard: " + ", ".join(
                 f"{k}={v}" for k, v in status.items() if k not in ("id", "at")))

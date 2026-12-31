@@ -4,6 +4,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -16,6 +17,7 @@ import dash_art
 from art import player as player_module
 from art import prepare
 from art.player import ArtPlayer
+from art.playlist import PlaylistStore
 from art.store import ArtStore
 from config.settings import Settings
 
@@ -41,7 +43,7 @@ class DashArtTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
-        self.settings = SimpleNamespace(temp_dir=self.dir, display_width=200, display_height=100,
+        self.settings = SimpleNamespace(temp_dir=self.dir, project_root=self.dir / "project", display_width=200, display_height=100,
                                         visible_box=(20, 10, 170, 95))
         self.store = ArtStore(self.settings)
         patcher = mock.patch.object(player_module, "POLL_SECONDS", 0.01)
@@ -113,6 +115,146 @@ class DashArtTest(unittest.TestCase):
         self.assertIsNone(self.store.current())
         self.assertEqual(self.store.status()["state"], "failed")
 
+    def queue_playlist(self, counts, each=0.1, show_for=None, **options):
+        items = [(f"item{i}", self.frames(count)) for i, count in enumerate(counts)]
+        self.store.submit_items("mix", items, show_for, 0.05, each=each, playlist="mix", **options)
+
+    def play_recording_items(self, display):
+        """Play, and return the item titles in the order they were shown."""
+        shown = []
+        player = ArtPlayer(self.settings, display)
+        original = player._play_item
+
+        def record(request, number):
+            shown.append(request["items"][number])
+            return original(request, number)
+
+        with mock.patch.object(player, "_play_item", record):
+            player.play_pending()
+        return shown
+
+    def test_playlist_loops_until_time_runs_out(self):
+        self.queue_playlist([1, 3], show_for=0.55)
+        display = FakeDisplay()
+        shown = self.play_recording_items(display)
+        self.assertGreaterEqual(len(shown), 4)
+        self.assertEqual(shown[:4], ["item0", "item1", "item0", "item1"])
+        self.assertIn("fast", display.calls)
+        self.assertGreaterEqual(display.calls.count("full"), len(shown))
+        status = self.store.status()
+        self.assertEqual((status["title"], status["state"]), ("mix", "finished"))
+
+    def test_playlist_turn_ends_during_an_animation(self):
+        items = [("long", self.frames(200)), ("still", self.frames(1))]
+        self.store.submit_items("mix", items, 0.3, None, each=0.1, playlist="mix")
+        self.assertEqual(self.play_recording_items(FakeDisplay())[:2], ["long", "still"])
+
+    def test_stop_during_a_playlist(self):
+        self.queue_playlist([3, 1], each=30)
+        display = FakeDisplay(on_fast=lambda d: self.store.clear())
+        started = time.monotonic()
+        self.assertEqual(self.play_recording_items(display), ["item0"])
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(display.calls, ["full", "fast"])
+
+    def test_playlist_skips_a_broken_item(self):
+        self.queue_playlist([1, 1, 1], show_for=0.5)
+        folder = self.store.root / self.store.current()["id"]
+        (folder / "000-0000.png").write_bytes(b"not a png")
+        (folder / "001-0000.png").unlink()
+        display = FakeDisplay()
+        with self.assertLogs("art.player", "WARNING") as logs:
+            shown = self.play_recording_items(display)
+        self.assertGreaterEqual(shown.count("item2"), 2)
+        self.assertEqual(display.calls.count("full"), shown.count("item2"))
+        self.assertTrue(any("Skipping item0" in line for line in logs.output))
+        self.assertTrue(any("Skipping item1" in line for line in logs.output))
+        self.assertEqual(self.store.status()["state"], "finished")
+
+    def test_playlist_with_nothing_readable_returns_to_dashboard(self):
+        self.queue_playlist([1, 2])
+        for png in self.store.root.glob("*/*.png"):
+            png.unlink()
+        display = FakeDisplay()
+        with self.assertLogs("art.player", "ERROR"):
+            ArtPlayer(self.settings, display).play_pending()
+        self.assertEqual(display.calls, [])
+        self.assertIsNone(self.store.current())
+
+    def test_shuffle_plays_every_item_each_pass(self):
+        self.queue_playlist([1, 1, 1], each=0.03, show_for=0.6, shuffle=True)
+        shown = self.play_recording_items(FakeDisplay())
+        self.assertGreaterEqual(len(shown), 6)
+        self.assertEqual(sorted(shown[:3]), sorted(shown[3:6]))
+        self.assertTrue(all(a != b for a, b in zip(shown, shown[1:])))
+
+    def test_playlist_commands(self):
+        photo = self.dir / "photo.png"
+        Image.linear_gradient("L").save(photo)
+        lists = PlaylistStore(self.settings)
+        with mock.patch.object(dash_art, "load_settings", return_value=self.settings):
+            dash_art.main(["playlist", "save", "mix", str(photo), "late_shadow", "--gray"])
+            photo.unlink()  # the playlist has its own copy
+            dash_art.main(["playlist", "play", "mix", "--each", "30s", "--for", "2h"])
+            request = self.store.current()
+            self.assertEqual((request["playlist"], request["each"], request["items"]),
+                             ("mix", 30, ["photo", "The late shadow"]))
+            for number in range(2):
+                (png, _), = self.store.load_item(request, number)
+                self.assertGreater(len(set(ArtPlayer._decode(png).tobytes())), 2)  # kept its grays
+
+            with self.assertRaisesRegex(ValueError, "nope"):
+                dash_art.main(["playlist", "save", "mix", "late_shadow", "nope"])
+            self.assertEqual(lists.titles("mix"), ["photo", "late_shadow"])  # the old one is intact
+
+            next((lists.root / "mix").glob("000.*")).write_bytes(b"broken")
+            with self.assertRaisesRegex(ValueError, "photo"):
+                dash_art.main(["playlist", "play", "mix"])
+            self.assertEqual(self.store.current()["id"], request["id"])  # nothing new was queued
+
+            dash_art.main(["playlist", "remove", "mix"])
+            self.assertEqual(lists.names(), [])
+            for command in ("remove", "play"):
+                with self.assertRaisesRegex(ValueError, "No playlist"):
+                    dash_art.main(["playlist", command, "mix"])
+            with self.assertRaises(ValueError):
+                dash_art.main(["playlist", "remove", "../mix"])
+
+    def test_live_piece_is_drawn_from_the_clock(self):
+        moments = []
+
+        def live(width, height, now):
+            moments.append((width, height, now.tzinfo is not None))
+            scene = "before" if len(moments) < 4 else "after"
+            return Image.new("1", (width, height), len(moments) % 2), 0.02, scene
+
+        piece = SimpleNamespace(TITLE="Clock", live=live)
+        with mock.patch.object(prepare, "load_piece", return_value=piece):
+            self.store.submit_live("Clock", "clock", 0.4)
+            display = FakeDisplay()
+            ArtPlayer(self.settings, display).play_pending()
+        self.assertEqual(moments[0], (150, 85, True))
+        self.assertEqual(display.calls[:5], ["full", "fast", "fast", "full", "fast"])  # a new scene starts clean
+        self.assertEqual(self.store.status()["state"], "finished")
+
+    def test_midnight_countdown_follows_the_clock(self):
+        piece = prepare.load_piece("pixel_midnight")
+
+        def at(*when):
+            return piece.moment(datetime(*when, tzinfo=timezone.utc))
+
+        place, left, year = at(2026, 12, 31, 14, 30)
+        self.assertEqual((place.city, left, year), ("Tokyo", 1800, 2027))
+        self.assertEqual(at(2026, 12, 31, 15, 2)[:2], (place, -120))  # celebrating
+        self.assertEqual(at(2026, 12, 31, 15, 10)[0].city, "Beijing")
+        self.assertEqual(at(2026, 12, 31, 18, 10)[0].city, "New Delhi")  # half-hour zone
+        self.assertEqual((at(2027, 1, 1, 10, 59)[0].city, at(2027, 1, 1, 12, 0)[2]), ("Pago Pago", 2028))
+        self.assertEqual([p.offset for p in piece.PLACES], sorted((p.offset for p in piece.PLACES), reverse=True))
+        for seconds, words, hold in ((9.4, "0:10", 0.4), (120, "2:00", 1), (120.5, "3 MIN", 0.5), (3600, "60 MIN", 60), (7230, "2 H 1 MIN", 30)):
+            shown, wait = piece.countdown(seconds)
+            self.assertEqual(shown, words)
+            self.assertAlmostEqual(wait, hold, places=3)
+
     def test_wait_returns_early_for_art(self):
         self.store.submit("x", self.frames(1), None, None)
         started = time.monotonic()
@@ -129,6 +271,7 @@ class DashArtTest(unittest.TestCase):
             with self.subTest(piece=name):
                 piece = prepare.load_piece(name)
                 self.assertTrue(piece.TITLE)
+                list(prepare.open_piece(name, self.settings))  # raises if GRAY is set on an animation
                 count = 0
                 for image, ms in piece.render(321, 247):
                     count += 1

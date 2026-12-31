@@ -6,6 +6,7 @@ import random
 from PIL import Image, ImageDraw, ImageFilter
 
 TITLE = "Cloud harbor"
+GRAY = True
 
 
 def render(width, height):
