@@ -157,7 +157,11 @@ class IT8951Driver:
                 else:
                     # Full area partial refresh
                     self.display.frame_buf.paste(processed_image, (0, 0))
-                    self.display.draw_partial(constants.DisplayModes.GLR16)
+                    if self.settings.full_screen_updates:
+                        # On some panels, updating a small area fades the rest of its columns.
+                        self.display.draw_full(constants.DisplayModes.GLR16)
+                    else:
+                        self.display.draw_partial(constants.DisplayModes.GLR16)
                 
                 self.partial_refresh_count += 1
                 self.logger.debug(f"Partial refresh completed with GLR16 mode, count now: {self.partial_refresh_count}")

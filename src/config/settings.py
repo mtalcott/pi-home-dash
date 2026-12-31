@@ -80,6 +80,7 @@ class Settings:
 
         # E-ink display specific settings
         "full_update_interval": 3600,    # 1 hour
+        "full_screen_updates": False,    # redraw the whole screen, not just what changed, on each update
         "eink_ghosting_prevention": True,
 
         # Display driver settings
@@ -127,6 +128,7 @@ class Settings:
         self.browser_timeout = self.DEFAULTS["browser_timeout"]
 
         self.full_update_interval = self.DEFAULTS["full_update_interval"]
+        self.full_screen_updates = self.DEFAULTS["full_screen_updates"]
         self.eink_ghosting_prevention = self.DEFAULTS["eink_ghosting_prevention"]
 
         self.display_type = self.DEFAULTS["display_type"]
@@ -171,6 +173,7 @@ class Settings:
 
         # E-ink display settings
         self.full_update_interval = _get_env_int("FULL_UPDATE_INTERVAL", self.full_update_interval)
+        self.full_screen_updates = _get_env_bool("FULL_SCREEN_UPDATES", self.full_screen_updates)
 
         # Display geometry
         self.display_width = _get_env_int("DISPLAY_WIDTH", self.display_width)
