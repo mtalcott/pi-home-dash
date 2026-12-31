@@ -120,6 +120,17 @@ docker-compose logs -f pi-home-dash
 docker-compose down
 ```
 
+## Dash Art
+
+Pause the dashboard and show a picture or animation, sized to the area visible inside the frame:
+
+```bash
+python src/dash_art.py show picture.gif --for 1h
+python src/dash_art.py stop
+```
+
+See [art/README.md](art/README.md) for setup, options, and how to add pieces.
+
 ## Performance Monitoring
 
 The dashboard exposes Prometheus metrics for monitoring via Grafana Cloud.
