@@ -208,15 +208,15 @@ class IT8951Driver:
             return False
 
     def update_scene(self, image: Image.Image) -> bool:
-        """Draw a new picture with one full-screen GC16 update.
+        """Draw a new picture with one full-screen GLD16 update.
 
-        The GC16 waveform takes every pixel through a full black and white cycle
-        on its way to the new gray, so no separate clear is needed first.
+        There is no separate clear first. GC16 did not render well here on the
+        real screen, so this uses the same waveform as the dashboard's full refresh.
         """
         if self.mock_mode or not IT8951_AVAILABLE:
             return self.update(image, force_full_refresh=True)
         self.last_update_time = time.time()
-        return self.direct_full_refresh(image, 'GC16')
+        return self.direct_full_refresh(image, 'GLD16')
 
     def _process_image(self, image: Image.Image) -> Image.Image:
         """Process image for optimal display on IT8951."""

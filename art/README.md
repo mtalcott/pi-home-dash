@@ -30,7 +30,7 @@ python src/dash_art.py playlist list
 python src/dash_art.py playlist remove evening
 ```
 
-- Each item starts with one full-screen update that flashes the whole screen through black and white (the GC16 waveform), animates for `--animate-for`, then rests until `--each` is up.
+- Each item starts with one full-screen update (the GLD16 waveform), animates for `--animate-for`, then rests until `--each` is up.
 - `save` copies image files, so you can move the originals. Saving the same name again replaces the list. `--gray` uses 16 grays for still image files, and `--fit cover` fills the area.
 - `play` prepares every item before it starts, so a long list takes a while on the Pi. A bad item stops it with an error, and whatever was showing stays.
 - Playlists are saved in `art/playlists` on that device. They are not in git.

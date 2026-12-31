@@ -73,15 +73,15 @@ class DashArtTest(unittest.TestCase):
             mean = sum(out.tobytes()) / (64 * 64)
             self.assertAlmostEqual(mean, tone, delta=4)
 
-    def test_new_scene_is_one_gc16_update_without_a_clear(self):
+    def test_new_scene_is_one_full_update_without_a_clear(self):
         panel = mock.Mock()
-        modes = SimpleNamespace(DisplayModes=SimpleNamespace(GC16="GC16"))
+        modes = SimpleNamespace(DisplayModes=SimpleNamespace(GLD16="GLD16"))
         with mock.patch.object(driver_module, "IT8951_AVAILABLE", True), mock.patch.object(driver_module, "constants", modes, create=True):
             driver = object.__new__(driver_module.IT8951Driver)
             driver.settings, driver.logger, driver.display = self.settings, mock.Mock(), panel
             driver.mock_mode, driver.hardware_initialized = False, True
             self.assertTrue(driver.update_scene(Image.new("L", (200, 100), 90)))
-        panel.draw_full.assert_called_once_with("GC16")
+        panel.draw_full.assert_called_once_with("GLD16")
         panel.clear.assert_not_called()
         panel.draw_partial.assert_not_called()
 
