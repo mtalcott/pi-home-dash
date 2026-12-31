@@ -15,6 +15,7 @@ POLL_SECONDS = 1.0
 # A2 animation builds up ghosting, so long animations are cleaned this often.
 CLEAN_EVERY_SECONDS = 300
 CLEAN_LIVE_EVERY_FRAMES = 120
+SHORTEST_TURN = 20  # seconds before a cut-in when it is not worth starting another item
 
 
 class BrokenItem(Exception):
@@ -89,7 +90,7 @@ class ArtPlayer:
     def _play(self, request):
         """Show the items in turn until the request ends."""
         if request.get("live"):
-            self._play_live(request)
+            self._play_live(request, request["live"])
             self._status(request, "finished")
             return
         order = list(range(len(request["items"])))
@@ -102,6 +103,7 @@ class ArtPlayer:
             played = False
             for number in order:
                 try:
+                    self._cut_in(request)
                     if not self._play_item(request, number):
                         self._status(request, "finished")
                         return
@@ -113,14 +115,27 @@ class ArtPlayer:
             if not played:
                 raise RuntimeError("None of the art could be loaded")
 
-    def _play_live(self, request):
-        """Draw a live piece from the clock until the request ends."""
-        piece = prepare.load_piece(request["live"])
+    @staticmethod
+    def _window(request):
+        """Seconds until the cut-in piece should start and end, or None without one."""
+        if not request.get("cut_in"):
+            return None
+        return prepare.load_piece(request["cut_in"]).window(datetime.now(timezone.utc))
+
+    def _cut_in(self, request):
+        """Show the cut-in piece if it is time, or will be too soon to start another item."""
+        window = self._window(request)
+        if window and window[0] <= SHORTEST_TURN:
+            self._play_live(request, request["cut_in"], time.monotonic() + window[1])
+
+    def _play_live(self, request, name, ends=None):
+        """Draw a live piece from the clock until ends, or until the request does."""
+        piece = prepare.load_piece(name)
         left, top, right, bottom = self.settings.visible_box
-        self.logger.info(f"Showing live art: {request['title']}")
+        self.logger.info(f"Showing live art: {name}")
         scene = None
         drawn = 0
-        while self._active(request):
+        while self._active(request) and (ends is None or time.monotonic() < ends):
             started = time.monotonic()
             image, hold, now_showing = piece.live(right - left, bottom - top, datetime.now(timezone.utc))
             (screen, _), = prepare.compose([(image, 1000)], self.settings)
@@ -134,7 +149,10 @@ class ArtPlayer:
                 if not self.display.update_fast(screen):
                     raise RuntimeError("The display rejected a live frame")
                 drawn += 1
-            if not self._sleep(request, hold - (time.monotonic() - started)):
+            rest = hold - (time.monotonic() - started)
+            if ends is not None:
+                rest = min(rest, ends - time.monotonic())
+            if not self._sleep(request, rest):
                 return
 
     def _play_item(self, request, number):
@@ -153,6 +171,8 @@ class ArtPlayer:
             about.update(item=title, position=f"{number + 1}/{len(request['items'])}")
         self.logger.info(f"Showing art: {title} ({len(frames)} frames)")
         turn_ends = time.monotonic() + each if each else None
+        if turn_ends and (window := self._window(request)):
+            turn_ends = min(turn_ends, time.monotonic() + window[0])
         self._show_clean(frames[0][0])
         self._status(request, "showing", **about)
 

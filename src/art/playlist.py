@@ -72,18 +72,18 @@ class PlaylistStore:
         self.load(name)  # raises if there is no such playlist
         shutil.rmtree(self._folder(name))
 
-    def open_items(self, name, settings):
+    def open_items(self, name, settings, dots=False):
         """Yield (title, full-screen frames) for each item, one at a time."""
         saved = self.load(name)
         for entry in saved["items"]:
             label = entry.get("piece") or entry["title"]
             try:
                 if "piece" in entry:
-                    title, frames = prepare.open_piece(entry["piece"], settings, fit=saved["fit"])
+                    title, frames = prepare.open_piece(entry["piece"], settings, fit=saved["fit"], dots=dots)
                 else:
                     title = entry["title"]
                     frames = prepare.compose(prepare.load_file(self._folder(name) / entry["file"]), settings,
-                                             fit=saved["fit"], gray="stills" if saved["gray"] else False)
+                                             fit=saved["fit"], gray="stills" if saved["gray"] and not dots else False)
             except Exception as e:
                 raise ValueError(f"Playlist item {label!r}: {e}") from e
             yield title, _named_errors(label, frames)

@@ -78,9 +78,11 @@ def run_playlist(args, settings, store):
         playlists.remove(args.name)
         print(f"Removed {args.name}")
     elif args.action == "play":
-        items = announced(playlists.open_items(args.name, settings), len(playlists.titles(args.name)))
+        if args.cut_in and not hasattr(prepare.load_piece(args.cut_in), "window"):
+            raise ValueError(f"{args.cut_in} has no window(), so it cannot cut in")
+        items = announced(playlists.open_items(args.name, settings, dots=args.dots), len(playlists.titles(args.name)))
         count = len(store.submit_items(args.name, items, args.show_for, args.animate_for, each=args.each,
-                                       playlist=args.name, shuffle=args.shuffle))
+                                       playlist=args.name, shuffle=args.shuffle, cut_in=args.cut_in))
         print(f"Queued {args.name} ({count} item{'s' if count > 1 else ''}). "
               "The dashboard picks it up when its current update ends.")
 
@@ -134,6 +136,8 @@ def main(argv=None):
     play.add_argument("--for", dest="show_for", type=duration, default=None,
                       help="how long to keep playing, such as 3h or forever (default: forever)")
     play.add_argument("--shuffle", action="store_true", help="mix the order on every pass")
+    play.add_argument("--cut-in", metavar="PIECE", help="a live piece that takes over when it is time, such as pixel_midnight")
+    play.add_argument("--dots", action="store_true", help="draw grays as fine black and white dots")
 
     commands.add_parser("stop", help="stop the art and bring the dashboard back")
     commands.add_parser("status", help="say what is showing")

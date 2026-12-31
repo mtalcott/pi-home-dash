@@ -44,10 +44,11 @@ class ArtStore:
         """
         return self.submit_items(title, [(title, frames)], show_for, animate_for)[0]
 
-    def submit_items(self, title, items, show_for, animate_for, each=None, playlist=None, shuffle=False):
+    def submit_items(self, title, items, show_for, animate_for, each=None, playlist=None, shuffle=False, cut_in=None):
         """Queue items of (title, frames), replacing any current art.
 
-        With each, the items take turns for that many seconds. Nothing is queued
+        With each, the items take turns for that many seconds. cut_in names a live
+        piece that takes over at the times its window() gives. Nothing is queued
         if an item fails. Returns the number of frames in each item.
         """
         art_id = uuid.uuid4().hex[:12]
@@ -76,6 +77,7 @@ class ArtStore:
             "playlist": playlist,
             "each": each,
             "shuffle": shuffle,
+            "cut_in": cut_in,
             "until": None if show_for is None else time.time() + show_for,
             "animate_for": animate_for,
         })

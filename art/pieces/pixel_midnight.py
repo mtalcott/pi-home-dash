@@ -62,6 +62,14 @@ def moment(now):
                 return place, left, year
 
 
+def window(now, before=300, after=120):
+    """Return (seconds until the next countdown should cut in, seconds until it should end)."""
+    lefts = [(datetime(year, 1, 1, tzinfo=timezone.utc) - timedelta(hours=place.offset) - now).total_seconds()
+             for year in (now.year, now.year + 1) for place in PLACES]
+    left = min(left for left in lefts if left > -after)
+    return left - before, left + after
+
+
 def countdown(left):
     """Return (words, seconds until they change)."""
     if left <= 120:

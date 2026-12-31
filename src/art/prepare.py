@@ -30,12 +30,15 @@ def load_piece(name):
     return module
 
 
-def open_piece(name, settings, fit="contain", gray=False):
-    """Return (title, full-screen frames) for a named piece. GRAY = True in a piece turns grays on."""
+def open_piece(name, settings, fit="contain", gray=False, dots=False):
+    """Return (title, full-screen frames) for a named piece.
+
+    GRAY = True in a piece turns grays on. dots draws them as black and white dots anyway.
+    """
     piece = load_piece(name)
     left, top, right, bottom = settings.visible_box
     frames = piece.render(right - left, bottom - top)
-    return piece.TITLE, compose(frames, settings, fit=fit, gray=gray or getattr(piece, "GRAY", False))
+    return piece.TITLE, compose(frames, settings, fit=fit, gray=not dots and (gray or getattr(piece, "GRAY", False)))
 
 
 def load_file(path):

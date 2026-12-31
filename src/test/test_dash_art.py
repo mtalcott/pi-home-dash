@@ -239,6 +239,30 @@ class DashArtTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 dash_art.main(["playlist", "remove", "../mix"])
 
+    def test_midnight_window_is_five_minutes_before_to_two_after(self):
+        window = prepare.load_piece("pixel_midnight").window
+        at = lambda h, m, day=31, month=12, year=2026: window(datetime(year, month, day, h, m, tzinfo=timezone.utc))
+        self.assertEqual(at(23, 50), (300, 720))  # Reykjavik is next, at 00:00 UTC
+        self.assertEqual(at(23, 57), (-120, 300))
+        self.assertEqual(at(0, 1, 1, 1, 2027), (-360, 60))  # still celebrating
+        self.assertEqual(at(0, 3, 1, 1, 2027), (52 * 60, 59 * 60))  # Praia, at 01:00 UTC
+        self.assertGreater(at(12, 0, 1, 1, 2027)[0], 300 * 86400)  # over until next year
+
+    def test_live_piece_cuts_in_and_the_playlist_resumes_with_the_next_item(self):
+        started = time.monotonic()
+        piece = SimpleNamespace(
+            window=lambda now: (0.3 - (time.monotonic() - started), 0.6 - (time.monotonic() - started)) if time.monotonic() - started < 0.6 else (99, 100),
+            live=lambda w, h, now: (Image.new("1", (w, h), 1), 0.05, "live"))
+        self.store.submit_items("mix", [(n, self.frames(1)) for n in "abc"], 1.0, None, each=0.2, playlist="mix", cut_in="clock")
+        display, shown = FakeDisplay(), []
+        player = ArtPlayer(self.settings, display)
+        keep = player._status
+        player._status = lambda request, state, **more: (shown.append(more.get("item")), keep(request, state, **more))
+        with mock.patch.object(player_module.prepare, "load_piece", return_value=piece), mock.patch.object(player_module, "SHORTEST_TURN", 0.02):
+            player.play_pending()
+        self.assertEqual(shown[:4], ["a", "b", "live", "c"])
+        self.assertIn("fast", display.calls)
+
     def test_live_piece_is_drawn_from_the_clock(self):
         moments = []
 
