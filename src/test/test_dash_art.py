@@ -124,6 +124,19 @@ class DashArtTest(unittest.TestCase):
         self.assertFalse(ArtPlayer(self.settings, display).play_pending())
         self.assertEqual(display.calls, [])
 
+    def test_every_piece_renders_at_the_size_it_is_given(self):
+        for name in prepare.list_pieces():
+            with self.subTest(piece=name):
+                piece = prepare.load_piece(name)
+                self.assertTrue(piece.TITLE)
+                count = 0
+                for image, ms in piece.render(321, 247):
+                    count += 1
+                    self.assertEqual(image.size, (321, 247))
+                    self.assertIn(image.mode, ("1", "L"))
+                    self.assertGreater(ms, 0)
+                self.assertTrue(1 <= count <= prepare.MAX_FRAMES)
+
     def test_area_command_updates_env_file(self):
         settings = Settings()
         settings.project_root = self.dir
