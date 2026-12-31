@@ -190,7 +190,7 @@ class IT8951Driver:
         """Draw one pure black and white animation frame with the fast A2 mode.
 
         Only the rectangle that changed is sent. A2 leaves some ghosting, so
-        callers should finish with update(force_full_refresh=True).
+        callers should finish with update_scene().
         """
         if self.mock_mode or not IT8951_AVAILABLE:
             self.last_image = image
@@ -206,6 +206,17 @@ class IT8951Driver:
         except Exception as e:
             self.logger.error(f"Error drawing animation frame: {e}")
             return False
+
+    def update_scene(self, image: Image.Image) -> bool:
+        """Draw a new picture with one full-screen GC16 update.
+
+        The GC16 waveform takes every pixel through a full black and white cycle
+        on its way to the new gray, so no separate clear is needed first.
+        """
+        if self.mock_mode or not IT8951_AVAILABLE:
+            return self.update(image, force_full_refresh=True)
+        self.last_update_time = time.time()
+        return self.direct_full_refresh(image, 'GC16')
 
     def _process_image(self, image: Image.Image) -> Image.Image:
         """Process image for optimal display on IT8951."""

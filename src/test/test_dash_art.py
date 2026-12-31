@@ -20,6 +20,7 @@ from art.player import ArtPlayer
 from art.playlist import PlaylistStore
 from art.store import ArtStore
 from config.settings import Settings
+from display import it8951_driver as driver_module
 
 
 class FakeDisplay:
@@ -27,7 +28,7 @@ class FakeDisplay:
         self.calls = []
         self.on_fast = on_fast
 
-    def update(self, image, force_full_refresh=False):
+    def update_scene(self, image):
         self.calls.append("full")
         return True
 
@@ -71,6 +72,25 @@ class DashArtTest(unittest.TestCase):
             out = prepare._ordered_dither(Image.new("L", (64, 64), tone)).convert("L")
             mean = sum(out.tobytes()) / (64 * 64)
             self.assertAlmostEqual(mean, tone, delta=4)
+
+    def test_new_scene_is_one_gc16_update_without_a_clear(self):
+        panel = mock.Mock()
+        modes = SimpleNamespace(DisplayModes=SimpleNamespace(GC16="GC16"))
+        with mock.patch.object(driver_module, "IT8951_AVAILABLE", True), mock.patch.object(driver_module, "constants", modes, create=True):
+            driver = object.__new__(driver_module.IT8951Driver)
+            driver.settings, driver.logger, driver.display = self.settings, mock.Mock(), panel
+            driver.mock_mode, driver.hardware_initialized = False, True
+            self.assertTrue(driver.update_scene(Image.new("L", (200, 100), 90)))
+        panel.draw_full.assert_called_once_with("GC16")
+        panel.clear.assert_not_called()
+        panel.draw_partial.assert_not_called()
+
+    def test_end_of_an_animation_is_cleaned_only_once(self):
+        self.store.submit("flicker", self.frames(3), 0.5, 0.1)
+        display = FakeDisplay()
+        with mock.patch.object(player_module, "CLEAN_EVERY_SECONDS", 0.1):
+            ArtPlayer(self.settings, display).play_pending()
+        self.assertEqual(display.calls.count("full"), 2)  # the start and the end
 
     def test_gray_animation_is_refused(self):
         art = [(Image.new("L", (10, 10)), 100)] * 2

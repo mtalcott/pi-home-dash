@@ -83,7 +83,7 @@ class ArtPlayer:
 
     def _show_clean(self, png):
         image = self._decode(png)
-        if not self.display.update(image, force_full_refresh=True):
+        if not self.display.update_scene(image):
             raise RuntimeError("The display rejected the image")
 
     def _play(self, request):
@@ -126,7 +126,7 @@ class ArtPlayer:
             (screen, _), = prepare.compose([(image, 1000)], self.settings)
             # Clean up ghosting between scenes, or in a quiet stretch, but never during a fast countdown.
             if now_showing != scene or (drawn >= CLEAN_LIVE_EVERY_FRAMES and hold >= 30):
-                if not self.display.update(screen, force_full_refresh=True):
+                if not self.display.update_scene(screen):
                     raise RuntimeError("The display rejected the image")
                 scene, drawn = now_showing, 0
                 self._status(request, "live", item=str(scene))
@@ -178,6 +178,9 @@ class ArtPlayer:
         if not self._sleep(request, frames[0][1]):
             return False
         while limit is None or time.monotonic() - started < limit:
+            if time.monotonic() - cleaned >= CLEAN_EVERY_SECONDS:
+                self._show_clean(frames[0][0])
+                cleaned = time.monotonic()
             for png, hold in frames[1:] + frames[:1]:
                 if turn_ends is not None and time.monotonic() >= turn_ends:
                     return True
@@ -194,8 +197,5 @@ class ArtPlayer:
                     return False
             speed = {"draw_seconds_per_frame": round(drawing / drawn, 3)}
             self._status(request, "animating", **about, **speed)
-            if time.monotonic() - cleaned >= CLEAN_EVERY_SECONDS:
-                self._show_clean(frames[0][0])
-                cleaned = time.monotonic()
         self._status(request, "resting", **about, **speed)
         return True
