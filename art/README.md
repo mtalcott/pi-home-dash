@@ -46,7 +46,7 @@ The picture frame hides the edges of the screen. Measure this once:
 
 ## Add a piece
 
-A piece is a Python file in `art/pieces` that uses only Pillow, the standard library, and the helpers in `src/art` (`draw.py`, `pixel.py`, and `bricks.py`):
+A piece is a Python file in `art/pieces` that uses only Pillow, the standard library, and the helpers in `src/art` (`draw.py`, `pixel.py`, `bricks.py`, `landscape.py`, and `critters.py`):
 
 ```python
 TITLE = "Sleepy moon"
@@ -128,5 +128,18 @@ python src/dash_art.py show pixel_midnight --for 12h
 | `brick_rocket` | A rocket builds itself and blasts off | White on black, animated |
 | `brick_dinosaur` | A friendly dinosaur stomps and nods | Black on white, animated |
 | `brick_island` | A lighthouse island with a sailboat | Grayscale still |
+| `misty_forest` | Pine ridges fade into the morning mist | Grayscale still |
+| `snowy_pass` | A lit cabin below snowy peaks | Grayscale still |
+| `dusk_coast` | A lighthouse above sea stacks at dusk | Grayscale still |
+| `desert_canyon` | A river bends through a desert canyon | Grayscale still |
+| `moonlit_lake` | A canoe crosses a lake under a full moon | Grayscale still |
+| `hidden_falls` | A tall waterfall drops into a forest pool | Grayscale still |
+| `puppy_ball` | A puppy watches a bouncing ball and wags its tail | Black on white, animated |
+| `kitten_yarn` | A kitten bats at a dangling ball of yarn | White on black, animated |
+| `bunny_hop` | Three rabbits hop past a carrot patch | Black on white, animated |
+| `duck_family` | A duck and her ducklings paddle across a pond | White on black, animated |
+| `elephant_shower` | An elephant gives its baby a shower | Black on white, animated |
+| `penguin_slide` | Penguins waddle on the ice while one slides by | White on black, animated |
+| `animal_friends` | Twelve animal faces, like a picture book cover | Grayscale still |
 
 More ideas to build are in [ideas.md](ideas.md).
