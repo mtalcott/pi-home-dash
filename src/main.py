@@ -454,8 +454,10 @@ class PiHomeDashboard:
         """Run the dashboard in continuous mode with periodic updates."""
         self.logger.info("Starting continuous dashboard mode...")
 
-        # Show initializing message with mode and friendly timestamp
-        self._show_initializing_message()
+        # Show initializing message with mode and friendly timestamp,
+        # unless art is queued: then a restart goes straight to the art.
+        if not self.art.store.current():
+            self._show_initializing_message()
 
         is_first_update = True
         intended_update_time = None
