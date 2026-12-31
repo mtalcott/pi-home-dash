@@ -186,6 +186,27 @@ class IT8951Driver:
         """
         return self.update(image, force_full_refresh=False, region=region)
     
+    def update_fast(self, image: Image.Image) -> bool:
+        """Draw one pure black and white animation frame with the fast A2 mode.
+
+        Only the rectangle that changed is sent. A2 leaves some ghosting, so
+        callers should finish with update(force_full_refresh=True).
+        """
+        if self.mock_mode or not IT8951_AVAILABLE:
+            self.last_image = image
+            return True
+        if not self.hardware_initialized:
+            self.logger.error("Hardware not initialized")
+            return False
+        try:
+            self.display.frame_buf.paste(self._process_image(image), (0, 0))
+            self.display.draw_partial(constants.DisplayModes.A2)
+            self.last_update_time = time.time()
+            return True
+        except Exception as e:
+            self.logger.error(f"Error drawing animation frame: {e}")
+            return False
+
     def _process_image(self, image: Image.Image) -> Image.Image:
         """Process image for optimal display on IT8951."""
         try:
