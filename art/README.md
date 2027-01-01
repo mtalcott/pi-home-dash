@@ -105,7 +105,7 @@ python src/dash_art.py show pixel_midnight --for 12h
 | `asteroid_field` | The view from a cockpit flying through asteroids | White on black, animated |
 | `rocket_launch` | A silver rocket launches from a desert pad | Black on white, animated |
 | `future_city` | A city of the future at dusk, under a ringed planet | Grayscale still |
-| `pixel_midnight` | Live countdown to the next midnight somewhere in the world, with the local greeting | White on black, animated |
+| `pixel_midnight` | Live countdown to the next midnight somewhere in the world, with the local greeting | Black on white, follows the clock |
 | `midnight_fireworks` | Fireworks over a harbor city, with the new year in lights | White on black, animated |
 | `countdown` | A film-style countdown from ten | White on black, animated |
 | `new_year_toast` | Two glasses clink while the bubbles rise | Black on white, animated |

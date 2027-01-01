@@ -3,6 +3,10 @@
 Shows the next place to reach the new year, a countdown, and its greeting in a
 local language. At midnight there are fireworks, then it moves on to the next
 place. As a preview or in a playlist, it tours every place instead.
+
+On the real panel, updating a small area fades black in the rows above and below
+it. So the picture is black on white, every step gets a clean screen, and only
+the last minute ticks in place, in columns that hold nothing else.
 """
 
 import math
@@ -18,6 +22,8 @@ from art.pixel import Grid
 
 TITLE = "Midnight around the world"
 CELEBRATE = 300  # seconds of fireworks in each place
+TICKING = 60  # seconds before midnight when the clock starts to count seconds
+FIREWORK = 30  # seconds that each fireworks picture stays up
 
 Place = namedtuple("Place", "offset city country language code reading scene")
 # How to say each greeting, for an English speaker. Places without one show their reading.
@@ -82,16 +88,16 @@ def window(now, before=300, after=120):
 
 def countdown(left):
     """Return (words, seconds until they change)."""
-    if left <= 120:
+    if left <= TICKING:
         seconds = math.ceil(left)
         return f"{seconds // 60}:{seconds % 60:02d}", left - (seconds - 1)
     minutes = math.ceil(left / 60)
-    hold = left - (minutes - 1) * 60
+    hold = left - max((minutes - 1) * 60, TICKING)
     if minutes <= 60:
-        return f"{minutes} MIN", hold
+        return f"{minutes}\nMIN", hold
     if minutes <= 48 * 60:
-        return f"{minutes // 60} H {minutes % 60} MIN", hold
-    return f"{minutes // 1440} DAYS", hold
+        return f"{minutes // 60} H\n{minutes % 60} MIN", hold
+    return f"{minutes // 1440}\nDAYS", hold
 
 
 def _scene(g, kind, base, rng):
@@ -291,70 +297,61 @@ def _scene(g, kind, base, rng):
 
 
 def _fireworks(g, top, base, tick):
+    """Draw one moment of fireworks, with every burst open. Each tick is a new picture."""
     for k in range(6):
-        age = (tick + k * 3) % 9
-        turn = (tick + k * 3) // 9
-        rng = random.Random(k * 101 + turn)
-        x, y = g.w * (k + 0.5) / 6 + rng.uniform(-9, 9), top + rng.uniform(9, 23)
-        if age < 2:
-            g.line([(x, base - 30 + 9 * (1 - age)), (x, base - 25 + 9 * (1 - age))])
-        elif age < 8:
-            r = (4, 8, 11, 13, 15, 16)[age - 2]
-            for n in range(12):
-                a = n * math.tau / 12
-                px, py = x + r * math.cos(a), y + r * math.sin(a) + (age - 2) ** 2 * 0.25
-                if age < 5:
-                    g.line([(x + r * 0.55 * math.cos(a), y + r * 0.55 * math.sin(a)), (px, py)])
-                g.box(px, py, px + (age < 6), py + (age < 6))
+        rng = random.Random(k * 101 + tick)
+        x, y = g.w * (k + 0.5) / 6 + rng.uniform(-9, 9), top + rng.uniform(13, 27)
+        r = (11, 17, 14, 9)[(tick + k) % 4]
+        for n in range(12):
+            c, z = math.cos(n * math.tau / 12), math.sin(n * math.tau / 12)
+            g.line([(x + r * 0.45 * c, y + r * 0.45 * z), (x + r * c, y + r * z)], width=2 if k % 2 else 1)
+            if r > 10:
+                g.box(x + r * 1.25 * c, y + r * 1.25 * z, x + r * 1.25 * c + 1, y + r * 1.25 * z + 1)
 
 
 def _picture(width, height, place, left, year, tick, here=None):
     s = min(width / 1872, height / 1404)
-    grid = Grid(width, height)
-    base = int(grid.h * 0.665)
-    top = int(grid.h * 0.285)
-    rng = random.Random(place.city)
-    for _ in range(60):
-        grid.dot(rng.randrange(grid.w), rng.randrange(top, base))
-    if left <= 0:
-        _fireworks(grid, top, base, tick)
-    _scene(grid, place.scene, base, rng)
-    image = grid.frame().convert("L")
+    image = Image.new("L", (width, height), 0)
     d = ImageDraw.Draw(image)
-    upper, lower = round(height * 0.275), round(height * 0.715)
-    d.rectangle((0, 0, width, upper), fill=0)
-    d.rectangle((0, lower, width, height), fill=0)
-    for y in (upper, lower):
-        d.line((0, y, width, y), fill=255, width=max(1, round(9 * s)))
+    edge = round(width * 0.31)  # the clock has the left side to itself
+    room = width - edge
+    middle = edge + room / 2
+
+    grid = Grid(room, height)
+    base, rows = int(grid.h * 0.33), int(grid.h * 0.37)
+    rng = random.Random(place.city)
+    for _ in range(40):
+        grid.dot(rng.randrange(grid.w), rng.randrange(base))
+    if left <= 0:
+        _fireworks(grid, 0, base, tick)
+    _scene(grid, place.scene, base, rng)
+    high = round(height * 0.235)
+    image.paste(grid.frame().convert("L").crop((0, 0, room, rows * grid.size)), (edge, high))
+    d.line((edge, high + rows * grid.size, width, high + rows * grid.size), fill=255, width=max(1, round(6 * s)))
 
     def fitted(x, y, words, size, room):
-        text(d, x, y, words, min(size, room / max(1, len(words)) / 0.56), edge_width=size * 0.02)
+        lines = words.split("\n")
+        text(d, x, y, words, min(size, room / max(map(len, lines)) / 0.56), edge_width=size * 0.02)
 
-    middle = width / 2
     sign = f"UTC{place.offset:+g}".replace(".5", ":30")
     clock = f"   {here} here" if here else ""
-    if left > 0:
-        fitted(middle, height * 0.040, f"NEXT MIDNIGHT   {sign}{clock}", 52 * s, width * 0.94)
-        fitted(middle, height * 0.100, f"{place.city}, {place.country}", 92 * s, width * 0.94)
-        fitted(middle, height * 0.198, countdown(left)[0], 170 * s, width * 0.94)
-    else:
-        fitted(middle, height * 0.040, f"MIDNIGHT NOW   {sign}{clock}", 52 * s, width * 0.94)
-        fitted(middle, height * 0.100, f"{place.city}, {place.country}", 92 * s, width * 0.94)
-        fitted(middle, height * 0.198, str(year), 190 * s, width * 0.94)
+    fitted(middle, height * 0.045, f"{'NEXT MIDNIGHT' if left > 0 else 'MIDNIGHT NOW'}   {sign}{clock}", 50 * s, room * 0.94)
+    fitted(middle, height * 0.110, place.city, 110 * s, room * 0.94)
+    fitted(middle, height * 0.185, place.country, 74 * s, room * 0.94)
+    fitted(edge / 2, height * 0.5, countdown(left)[0] if left > 0 else str(year), 250 * s, edge * 0.86)
 
     words = greeting(place.code)
     say = SAY.get(place.code) or place.reading
-    room, tall = width * 0.92, height * (0.118 if say else 0.145)
-    zoom = min(room / words.width, tall / words.height)
+    zoom = min(room * 0.92 / words.width, height * 0.125 / words.height)
     if zoom >= 1:
         zoom = int(zoom * 2) / 2  # keeps the pixels close to even
     words = words.resize((max(1, round(words.width * zoom)), max(1, round(words.height * zoom))),
                          Image.Resampling.NEAREST if zoom >= 1 else Image.Resampling.BOX)
-    image.paste(words, (round(middle - words.width / 2), round(height * (0.788 if say else 0.808) - words.height / 2)))
+    image.paste(words, (round(middle - words.width / 2), round(height * 0.715 - words.height / 2)))
     if say:
-        fitted(middle, height * 0.886, say, 66 * s, width * 0.94)
-    fitted(middle, height * 0.950, f"Happy New Year in {place.language}", 62 * s, width * 0.94)
-    return image.point(lambda v: 255 if v > 127 else 0).convert("1")
+        fitted(middle, height * 0.825, say, 64 * s, room * 0.94)
+    fitted(middle, height * 0.915, f"Happy New Year in {place.language}", 64 * s, room * 0.94)
+    return image.point(lambda v: 0 if v > 127 else 255).convert("1")
 
 
 def live(width, height, now):
@@ -363,13 +360,11 @@ def live(width, height, now):
     here = (now + timedelta(seconds=left)).astimezone().strftime("%I:%M %p").lstrip("0")
     if left > 0:
         words, hold = countdown(left)
-        # Near midnight, each change of minutes gets a clean screen, and so does the start of the
-        # ticking clock. Otherwise the old words show through.
-        step = f", {words}" if 120 < left <= 300 else ", last 2 minutes" if left <= 120 else ""
-        return _picture(width, height, place, left, year, 0, here), hold, f"{place.city} countdown{step}"
-    # Lively for a minute, then a slower show to go easy on the screen
-    hold = 0.5 if left > -60 else 5
-    return _picture(width, height, place, left, year, int(-left / hold), here), hold, f"{place.city} new year"
+        step = "last minute" if left <= TICKING else words.replace("\n", " ")
+        return _picture(width, height, place, left, year, 0, here), hold, f"{place.city} countdown, {step}"
+    step = int(-left / FIREWORK)
+    return (_picture(width, height, place, left, year, step, here), (step + 1) * FIREWORK + left,
+            f"{place.city} new year, picture {step + 1}")
 
 
 def render(width, height):

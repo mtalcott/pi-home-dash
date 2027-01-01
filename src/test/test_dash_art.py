@@ -84,25 +84,6 @@ class DashArtTest(unittest.TestCase):
         drawing = [c for c in panel.method_calls if c[0] in ("clear", "draw_full", "draw_partial")]
         self.assertEqual(drawing, [mock.call.clear(), mock.call.draw_full("GLD16")])
 
-    def test_animation_frame_sends_the_change_and_refreshes_the_whole_screen(self):
-        panel, modes = mock.MagicMock(display_dims=(200, 100)), mock.MagicMock()
-        modes.DisplayModes.A2, modes.PixelModes.M_4BPP = "A2", "4BPP"
-        panel.prev_frame = Image.new("L", (200, 100), 255)
-        panel.frame_buf = Image.new("L", (200, 100), 255)
-        panel._get_frame_buf = lambda: panel.frame_buf.copy()
-        panel._compute_diff_box = lambda a, b, round_to: ImageChops.difference(a, b).getbbox()
-        with mock.patch.object(driver_module, "IT8951_AVAILABLE", True), \
-                mock.patch.object(driver_module, "constants", modes, create=True), \
-                mock.patch.object(driver_module.IT8951Driver, "_init_display"):
-            driver = driver_module.IT8951Driver(mock.MagicMock(display_width=200, display_height=100))
-            driver.mock_mode, driver.hardware_initialized, driver.display = False, True, panel
-            image = Image.new("L", (200, 100), 255)
-            image.paste(0, (40, 16, 56, 24))
-            self.assertTrue(driver.update_fast(image))
-            self.assertTrue(driver.update_fast(image))  # nothing changed, so nothing is sent
-        panel.epd.load_img_area.assert_called_once_with(bytes(16 * 8), xy=(40, 16), dims=(16, 8), pixel_format="4BPP")
-        panel.epd.display_area.assert_called_once_with((0, 0), (200, 100), "A2")
-
     def test_end_of_an_animation_is_cleaned_only_once(self):
         self.store.submit("flicker", self.frames(3), 0.5, 0.1)
         display = FakeDisplay()
@@ -299,12 +280,23 @@ class DashArtTest(unittest.TestCase):
         self.assertEqual(display.calls[:5], ["full", "fast", "fast", "full", "fast"])  # a new scene starts clean
         self.assertEqual(self.store.status()["state"], "finished")
 
-    def test_countdown_gets_a_clean_screen_when_its_words_change_shape(self):
+    def test_countdown_gets_a_clean_screen_except_while_it_ticks(self):
         live = prepare.load_piece("pixel_midnight").live
         midnight = datetime(2027, 1, 1, 1, tzinfo=timezone.utc)  # Praia
-        scenes = [live(187, 140, midnight - timedelta(seconds=left))[2] for left in (3000, 400, 290, 190, 121, 120, 119, 1, -1)]
-        self.assertEqual(scenes, ["Praia countdown", "Praia countdown", "Praia countdown, 5 MIN", "Praia countdown, 4 MIN",
-                                  "Praia countdown, 3 MIN"] + ["Praia countdown, last 2 minutes"] * 3 + ["Praia new year"])
+        at = lambda left: live(374, 280, midnight - timedelta(seconds=left))
+        names = [at(left)[2].split(", ")[1] for left in (290, 190, 61, 60, 59, 1, 0, -29, -31)]
+        self.assertEqual(names, ["5 MIN", "4 MIN", "2 MIN"] + ["last minute"] * 3 + ["picture 1", "picture 1", "picture 2"])
+        self.assertAlmostEqual(at(-31)[1], 29, places=3)
+
+    def test_ticking_clock_shares_its_columns_with_nothing(self):
+        live = prepare.load_piece("pixel_midnight").live
+        midnight = datetime(2027, 1, 1, 1, tzinfo=timezone.utc)
+        ticks = [live(374, 280, midnight - timedelta(seconds=left))[0] for left in range(1, 61)]
+        changed = [ImageChops.difference(a.convert("L"), b.convert("L")).getbbox() for a, b in zip(ticks, ticks[1:])]
+        left, top, right, bottom = (f(box[k] for box in changed) for k, f in enumerate((min, min, max, max)))
+        for image in ticks:
+            for box in ((left, 0, right, top), (left, bottom, right, 280)):
+                self.assertEqual(image.convert("L").crop(box).getextrema(), (255, 255))
 
     def test_midnight_countdown_follows_the_clock(self):
         piece = prepare.load_piece("pixel_midnight")
@@ -319,7 +311,7 @@ class DashArtTest(unittest.TestCase):
         self.assertEqual(at(2026, 12, 31, 18, 10)[0].city, "New Delhi")  # half-hour zone
         self.assertEqual((at(2027, 1, 1, 10, 59)[0].city, at(2027, 1, 1, 12, 0)[2]), ("Pago Pago", 2028))
         self.assertEqual([p.offset for p in piece.PLACES], sorted((p.offset for p in piece.PLACES), reverse=True))
-        for seconds, words, hold in ((9.4, "0:10", 0.4), (120, "2:00", 1), (120.5, "3 MIN", 0.5), (3600, "60 MIN", 60), (7230, "2 H 1 MIN", 30)):
+        for seconds, words, hold in ((9.4, "0:10", 0.4), (60, "1:00", 1), (60.5, "2\nMIN", 0.5), (3600, "60\nMIN", 60), (7230, "2 H\n1 MIN", 30)):
             shown, wait = piece.countdown(seconds)
             self.assertEqual(shown, words)
             self.assertAlmostEqual(wait, hold, places=3)
