@@ -284,14 +284,25 @@ class DashArtTest(unittest.TestCase):
         live = prepare.load_piece("pixel_midnight").live
         midnight = datetime(2027, 1, 1, 1, tzinfo=timezone.utc)  # Praia
         at = lambda left: live(374, 280, midnight - timedelta(seconds=left))
-        names = [at(left)[2].split(", ")[1] for left in (290, 190, 61, 60, 59, 1, 0, -29, -31)]
-        self.assertEqual(names, ["5 MIN", "4 MIN", "2 MIN"] + ["last minute"] * 3 + ["picture 1", "picture 1", "picture 2"])
+        names = [at(left)[2].split(", ")[1] for left in (290, 190, 63, 62, 22, 12, 9.3, 1, 0, -29, -31)]
+        self.assertEqual(names, ["5 MIN", "4 MIN", "2 MIN", "1:00", "0:20"] + ["last 10 seconds"] * 3
+                         + ["picture 1", "picture 1", "picture 2"])
         self.assertAlmostEqual(at(-31)[1], 29, places=3)
+
+    def test_last_seconds_wipe_the_old_number_before_the_next(self):
+        countdown, left, shown = prepare.load_piece("pixel_midnight").countdown, 73.0, []
+        while left > 1e-6:
+            words, hold, ticking = countdown(left)
+            self.assertGreater(hold, 0)
+            shown.append((words, round(left, 2)))
+            left = round(left - hold, 6)
+        self.assertEqual(shown[:7], [("2\nMIN", 73), ("1:00", 62.6), ("0:50", 52.6), ("0:40", 42.6), ("0:30", 32.6), ("0:20", 22.6), ("10", 12.6)])
+        self.assertEqual(shown[7:], [item for n in range(9, 0, -1) for item in (("", n + 0.45), (str(n), n + 0.2))])
 
     def test_ticking_clock_shares_its_columns_with_nothing(self):
         live = prepare.load_piece("pixel_midnight").live
         midnight = datetime(2027, 1, 1, 1, tzinfo=timezone.utc)
-        ticks = [live(374, 280, midnight - timedelta(seconds=left))[0] for left in range(1, 61)]
+        ticks = [live(374, 280, midnight - timedelta(seconds=left))[0] for left in (12, 9.3, 9, 8, 7, 6, 5, 4, 3, 2, 1)]
         changed = [ImageChops.difference(a.convert("L"), b.convert("L")).getbbox() for a, b in zip(ticks, ticks[1:])]
         left, top, right, bottom = (f(box[k] for box in changed) for k, f in enumerate((min, min, max, max)))
         for image in ticks:
@@ -311,8 +322,8 @@ class DashArtTest(unittest.TestCase):
         self.assertEqual(at(2026, 12, 31, 18, 10)[0].city, "New Delhi")  # half-hour zone
         self.assertEqual((at(2027, 1, 1, 10, 59)[0].city, at(2027, 1, 1, 12, 0)[2]), ("Pago Pago", 2028))
         self.assertEqual([p.offset for p in piece.PLACES], sorted((p.offset for p in piece.PLACES), reverse=True))
-        for seconds, words, hold in ((9.4, "0:10", 0.4), (60, "1:00", 1), (60.5, "2\nMIN", 0.5), (3600, "60\nMIN", 60), (7230, "2 H\n1 MIN", 30)):
-            shown, wait = piece.countdown(seconds)
+        for seconds, words, hold in ((62.6, "1:00", 10), (63.1, "2\nMIN", 0.5), (3602.6, "60\nMIN", 60), (7232.6, "2 H\n1 MIN", 30)):
+            shown, wait, _ = piece.countdown(seconds)
             self.assertEqual(shown, words)
             self.assertAlmostEqual(wait, hold, places=3)
 
