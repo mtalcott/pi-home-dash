@@ -34,7 +34,6 @@ SAY = {
     "pt": "feh-LEEZ AH-noo NOH-voo",
     "kl": "oo-kee-oht-tah-mee pihl-loo-ah-reet",
     "es": "feh-LEES AHN-yoh NWEH-voh",
-    "ht": "bawn ah-nay",
     "haw": "how-OH-lee mah-kah-HEE-kee hoh",
     "sm": "ee-ah mah-noo-EE-ah leh tow-SAHNG-ah FOH-oo",
 }
@@ -60,7 +59,7 @@ PLACES = [
     Place(-2, "Nuuk", "Greenland", "Greenlandic", "kl", "", "snow"),
     Place(-3, "Rio de Janeiro", "Brazil", "Portuguese", "pt", "", "harbor"),
     Place(-4, "San Juan", "Puerto Rico", "Spanish", "es", "", "rooftops"),
-    Place(-5, "Port-au-Prince", "Haiti", "Haitian Creole", "ht", "", "beach"),
+    Place(-5, "New York", "United States", "English", "en", "", "newyork"),
     Place(-6, "Mexico City", "Mexico", "Spanish", "es", "", "city"),
     Place(-7, "Denver", "United States", "English", "en", "", "snow"),
     Place(-8, "Los Angeles", "United States", "English", "en", "", "city"),
@@ -148,6 +147,47 @@ def _scene(g, kind, base, rng):
 
     if kind == "city":
         skyline(14, 46)
+    elif kind == "newyork":
+        skyline(12, 32, int(w * 0.24), int(w * 0.66))
+        x = int(w * 0.43)  # Empire State Building
+        for half, low, high in ((11, 0, 14), (8, 14, 42), (5, 42, 49), (2, 49, 54)):
+            g.box(x - half, base - high, x + half, base - low, 0, 255)
+        for column in range(x - 6, x + 7, 3):
+            g.line([(column, base - 39), (column, base - 3)])
+        g.line([(x, base - 54), (x, base - 66)])
+        x = int(w * 0.57)  # Chrysler Building
+        g.box(x - 7, base - 34, x + 7, base, 0, 255)
+        windows(x - 4, base - 30, x + 5, base - 3, 0.8)
+        for half, y in ((7, 34), (5, 39), (3, 44)):
+            g.draw.pieslice((x - half, base - y - half, x + half, base - y + half), 180, 360, fill=255)
+        g.line([(x, base - 46), (x, base - 58)])
+        x = int(w * 0.11)  # Statue of Liberty
+        g.box(x - 13, base - 4, x + 13, base)
+        g.poly([(x - 8, base - 4), (x - 6, base - 18), (x + 6, base - 18), (x + 8, base - 4)], 0, 255)
+        g.poly([(x - 5, base - 18), (x - 3, base - 37), (x + 3, base - 37), (x + 6, base - 18)])
+        g.disc(x, base - 41, 2)
+        for dx, dy in ((-5, -45), (-2, -47), (2, -47), (5, -45)):  # crown
+            g.line([(x, base - 42), (x + dx, base + dy)])
+        g.line([(x - 3, base - 36), (x - 8, base - 50)], width=2)  # the raised arm and torch
+        g.box(x - 10, base - 52, x - 6, base - 51)
+        g.poly([(x - 10, base - 53), (x - 8, base - 58), (x - 6, base - 53)])
+        g.box(x + 3, base - 33, x + 7, base - 27)  # tablet
+        deck, towers = base - 11, (int(w * 0.75), int(w * 0.93))  # Brooklyn Bridge
+        g.box(w * 0.67, deck, w, deck + 1)
+        span = towers[1] - towers[0]
+        for column in range(int(w * 0.67), w):
+            near = min((column - t) % span for t in towers) if towers[0] <= column <= towers[1] else min(abs(column - t) for t in towers)
+            sag = 1 - abs(near / span - 0.5) * 2 if towers[0] <= column <= towers[1] else min(1, near / span * 1.6)
+            y = base - 37 + 24 * math.sin(sag * math.pi / 2)
+            g.dot(column, y)
+            if column % 4 == 0:
+                g.line([(column, y), (column, deck)])
+        for t in towers:
+            g.box(t - 5, base - 40, t + 5, base + 2, 0, 255)
+            g.box(t - 6, base - 42, t + 6, base - 39)
+            for dx in (-3, 1):
+                g.box(t + dx, base - 31, t + dx + 2, base - 14)
+        water()
     elif kind == "harbor":
         for x in range(w):
             g.line([(x, base - 12 - 10 * abs(math.sin(x / 33)) - 14 * math.exp(-((x - w * 0.8) / 13) ** 2)), (x, base)], 0)
