@@ -84,7 +84,7 @@ python src/dash_art.py show pixel_midnight --for 12h
 
 | Name | What it shows | Look |
 |---|---|---|
-| `star_fleet` | Screensaver: six kinds of odd little ships fly by | White on black, animated |
+| `star_fleet` | Screensaver: six kinds of odd little ships fly by | Black on white, animated |
 | `wormhole` | A paper boat rides a twisting checkered tunnel | Half black, half white, animated |
 | `moon_lighthouse` | A lighthouse beam sweeps past a ringed planet | White on black with dithered shading, animated |
 | `teapot_robot` | A one-wheeled teapot robot grows a flower | Black on white, animated |

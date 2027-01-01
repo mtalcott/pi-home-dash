@@ -1,13 +1,18 @@
-"""A screensaver of six kinds of odd little spaceships crossing the stars."""
+"""A screensaver of six kinds of odd little spaceships crossing the stars.
+
+Each frame takes the panel about half a second, so there are few frames with big
+steps, and the ships share one band across the middle to keep the changed area small.
+"""
 
 import math
 import random
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 TITLE = "Star fleet"
-FRAMES = 160
-FRAME_MS = 150
+FRAMES = 42
+FRAME_MS = 500
+PACE = 5  # how far flapping, turning, and flames move on in one frame
 
 
 class Pen:
@@ -129,36 +134,40 @@ def pipe_organ(pen, f):
     flame(pen, -112, 27, 40, 12, f)
 
 
-# (ship, start frame, frames to cross, height on screen, scale, facing, bob)
+# (ship, start, time to cross, height on screen, scale, facing, bob), with times as parts of the loop.
 # Back to front, so big ships pass over small ones.
 TRAFFIC = [
-    (sail_courier, 118, 120, 0.13, 0.62, 1, 5),
-    (ray_glider, 95, 70, 0.30, 0.55, -1, 8),
-    (ray_glider, 100, 70, 0.37, 0.70, -1, 8),
-    (ray_glider, 105, 70, 0.28, 0.80, -1, 8),
-    (beetle_tug, 20, 110, 0.86, 0.95, 1, 5),
-    (carousel, 60, 125, 0.68, 1.15, -1, 6),
-    (pipe_organ, 0, 130, 0.24, 1.35, 1, 5),
-    (sail_courier, 40, 85, 0.50, 1.20, 1, 10),
-    (lantern_whale, 100, 130, 0.56, 2.30, 1, 14),
+    (sail_courier, 0.72, 0.70, 0.33, 0.60, 1, 4),
+    (ray_glider, 0.40, 0.50, 0.38, 0.55, -1, 6),
+    (ray_glider, 0.43, 0.50, 0.44, 0.70, -1, 6),
+    (ray_glider, 0.46, 0.50, 0.36, 0.75, -1, 6),
+    (beetle_tug, 0.10, 0.75, 0.62, 0.85, 1, 4),
+    (carousel, 0.33, 0.80, 0.60, 0.95, -1, 4),
+    (pipe_organ, 0.95, 0.80, 0.42, 1.10, 1, 4),
+    (sail_courier, 0.22, 0.60, 0.44, 0.95, 1, 6),
+    (lantern_whale, 0.56, 0.80, 0.52, 1.70, 1, 8),
 ]
 
 
 def render(width, height):
+    """Drawn white on black, then reversed: black on white shows the panel's stripes less."""
     unit = min(width / 1872, height / 1404) * 1.5
     rng = random.Random(7)
-    sky = Image.new("1", (width, height), 0)
+    sky = Image.new("L", (width, height), 0)
     draw = ImageDraw.Draw(sky)
-    for _ in range(190):
-        x, y, r = rng.randrange(width), rng.randrange(height), rng.choice((1, 1, 1, 2, 3))
-        draw.ellipse((x - r, y - r, x + r, y + r), fill=1)
+    for _ in range(150):
+        x, y, r = rng.randrange(width), rng.randrange(height), rng.choice((1, 2, 2, 3, 4))
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=255)
+    for _ in range(14):
+        x, y, r = rng.randrange(width), rng.randrange(height), rng.choice((12, 16, 24))
+        draw.polygon([(x + d * math.cos(a * math.pi / 4), y + d * math.sin(a * math.pi / 4))
+                      for a in range(8) for d in [r / 5 if a % 2 else r]], fill=255)
 
     for i in range(FRAMES):
-        f = (i + 10) % FRAMES
-        image = sky.convert("L")
+        image = sky.copy()
         draw = ImageDraw.Draw(image)
         for ship, start, crossing, lane, scale, facing, bob in TRAFFIC:
-            t = ((f - start) % FRAMES) / crossing
+            t = ((i / FRAMES - start) % 1) / crossing
             if t >= 1:
                 continue
             size = scale * unit
@@ -168,5 +177,5 @@ def render(width, height):
                 x = width - x
             wave = math.sin(t * math.tau * 2)
             y = lane * height + bob * unit * wave
-            ship(Pen(draw, x, y, size, facing, 0.04 * wave), f)
-        yield image.point(lambda v: 255 if v > 127 else 0).convert("1"), FRAME_MS
+            ship(Pen(draw, x, y, size, facing, 0.04 * wave), i * PACE)
+        yield ImageOps.invert(image).convert("1", dither=Image.Dither.NONE), FRAME_MS
