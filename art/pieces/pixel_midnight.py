@@ -20,6 +20,16 @@ TITLE = "Midnight around the world"
 CELEBRATE = 300  # seconds of fireworks in each place
 
 Place = namedtuple("Place", "offset city country language code reading scene")
+# How to say each greeting, for an English speaker. Places without one show their reading.
+SAY = {
+    "is": "GLETH-ih-lekht neet owr",
+    "pt": "feh-LEEZ AH-noo NOH-voo",
+    "kl": "oo-kee-oht-tah-mee pihl-loo-ah-reet",
+    "es": "feh-LEES AHN-yoh NWEH-voh",
+    "ht": "bawn ah-nay",
+    "haw": "how-OH-lee mah-kah-HEE-kee hoh",
+    "sm": "ee-ah mah-noo-EE-ah leh tow-SAHNG-ah FOH-oo",
+}
 # Offsets are for January 1, so they include summer time in the south.
 PLACES = [
     Place(14, "Kiritimati", "Kiribati", "English", "en", "", "beach"),
@@ -333,15 +343,17 @@ def _picture(width, height, place, left, year, tick, here=None):
         fitted(middle, height * 0.198, str(year), 190 * s, width * 0.94)
 
     words = greeting(place.code)
-    room, tall = width * 0.92, height * 0.145
+    say = SAY.get(place.code) or place.reading
+    room, tall = width * 0.92, height * (0.118 if say else 0.145)
     zoom = min(room / words.width, tall / words.height)
     if zoom >= 1:
         zoom = int(zoom * 2) / 2  # keeps the pixels close to even
     words = words.resize((max(1, round(words.width * zoom)), max(1, round(words.height * zoom))),
                          Image.Resampling.NEAREST if zoom >= 1 else Image.Resampling.BOX)
-    image.paste(words, (round(middle - words.width / 2), round(height * 0.808 - words.height / 2)))
-    note = f"{place.reading}  -  {place.language}" if place.reading else place.language
-    fitted(middle, height * 0.937, note, 74 * s, width * 0.94)
+    image.paste(words, (round(middle - words.width / 2), round(height * (0.788 if say else 0.808) - words.height / 2)))
+    if say:
+        fitted(middle, height * 0.886, say, 66 * s, width * 0.94)
+    fitted(middle, height * 0.950, f"Happy New Year in {place.language}", 62 * s, width * 0.94)
     return image.point(lambda v: 255 if v > 127 else 0).convert("1")
 
 
@@ -350,7 +362,11 @@ def live(width, height, now):
     place, left, year = moment(now)
     here = (now + timedelta(seconds=left)).astimezone().strftime("%I:%M %p").lstrip("0")
     if left > 0:
-        return _picture(width, height, place, left, year, 0, here), countdown(left)[1], f"{place.city} countdown"
+        words, hold = countdown(left)
+        # Near midnight, each change of minutes gets a clean screen, and so does the start of the
+        # ticking clock. Otherwise the old words show through.
+        step = f", {words}" if 120 < left <= 300 else ", last 2 minutes" if left <= 120 else ""
+        return _picture(width, height, place, left, year, 0, here), hold, f"{place.city} countdown{step}"
     # Lively for a minute, then a slower show to go easy on the screen
     hold = 0.5 if left > -60 else 5
     return _picture(width, height, place, left, year, int(-left / hold), here), hold, f"{place.city} new year"

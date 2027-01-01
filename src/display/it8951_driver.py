@@ -189,8 +189,9 @@ class IT8951Driver:
     def update_fast(self, image: Image.Image) -> bool:
         """Draw one pure black and white animation frame with the fast A2 mode.
 
-        Only the rectangle that changed is sent. A2 leaves some ghosting, so
-        callers should finish with update_scene().
+        Only the rectangle that changed is sent, but the whole screen is refreshed:
+        on the real panel, refreshing a small area faded the rest of its columns.
+        A2 leaves some ghosting, so callers should finish with update_scene().
         """
         if self.mock_mode or not IT8951_AVAILABLE:
             self.last_image = image
@@ -200,12 +201,28 @@ class IT8951Driver:
             return False
         try:
             self.display.frame_buf.paste(self._process_image(image), (0, 0))
-            self.display.draw_partial(constants.DisplayModes.A2)
+            self._draw_fast()
             self.last_update_time = time.time()
             return True
         except Exception as e:
             self.logger.error(f"Error drawing animation frame: {e}")
             return False
+
+    def _draw_fast(self):
+        """Like the library's draw_partial in A2, but refreshes the whole screen."""
+        panel, mode = self.display, constants.DisplayModes.A2
+        if panel.prev_frame is None:
+            panel.draw_full(mode)
+            return
+        frame = panel._get_frame_buf()
+        box = panel._compute_diff_box(panel.prev_frame, frame, round_to=8)
+        if box:
+            left, top, right, bottom = box
+            panel.epd.wait_display_ready()
+            panel.epd.load_img_area(frame.crop(box).tobytes(), xy=(left, top), dims=(right - left, bottom - top),
+                                    pixel_format=constants.PixelModes.M_4BPP)
+            panel.epd.display_area((0, 0), panel.display_dims, mode)
+        panel.prev_frame = frame
 
     def update_scene(self, image: Image.Image) -> bool:
         """Draw a new picture on a clean screen: one clear, then one GLD16 draw.

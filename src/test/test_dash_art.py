@@ -4,14 +4,14 @@ import sys
 import tempfile
 import time
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 import dash_art
 from art import player as player_module
@@ -83,6 +83,25 @@ class DashArtTest(unittest.TestCase):
             self.assertTrue(driver.update_scene(Image.new("L", (200, 100), 90)))
         drawing = [c for c in panel.method_calls if c[0] in ("clear", "draw_full", "draw_partial")]
         self.assertEqual(drawing, [mock.call.clear(), mock.call.draw_full("GLD16")])
+
+    def test_animation_frame_sends_the_change_and_refreshes_the_whole_screen(self):
+        panel, modes = mock.MagicMock(display_dims=(200, 100)), mock.MagicMock()
+        modes.DisplayModes.A2, modes.PixelModes.M_4BPP = "A2", "4BPP"
+        panel.prev_frame = Image.new("L", (200, 100), 255)
+        panel.frame_buf = Image.new("L", (200, 100), 255)
+        panel._get_frame_buf = lambda: panel.frame_buf.copy()
+        panel._compute_diff_box = lambda a, b, round_to: ImageChops.difference(a, b).getbbox()
+        with mock.patch.object(driver_module, "IT8951_AVAILABLE", True), \
+                mock.patch.object(driver_module, "constants", modes, create=True), \
+                mock.patch.object(driver_module.IT8951Driver, "_init_display"):
+            driver = driver_module.IT8951Driver(mock.MagicMock(display_width=200, display_height=100))
+            driver.mock_mode, driver.hardware_initialized, driver.display = False, True, panel
+            image = Image.new("L", (200, 100), 255)
+            image.paste(0, (40, 16, 56, 24))
+            self.assertTrue(driver.update_fast(image))
+            self.assertTrue(driver.update_fast(image))  # nothing changed, so nothing is sent
+        panel.epd.load_img_area.assert_called_once_with(bytes(16 * 8), xy=(40, 16), dims=(16, 8), pixel_format="4BPP")
+        panel.epd.display_area.assert_called_once_with((0, 0), (200, 100), "A2")
 
     def test_end_of_an_animation_is_cleaned_only_once(self):
         self.store.submit("flicker", self.frames(3), 0.5, 0.1)
@@ -279,6 +298,13 @@ class DashArtTest(unittest.TestCase):
         self.assertEqual(moments[0], (150, 85, True))
         self.assertEqual(display.calls[:5], ["full", "fast", "fast", "full", "fast"])  # a new scene starts clean
         self.assertEqual(self.store.status()["state"], "finished")
+
+    def test_countdown_gets_a_clean_screen_when_its_words_change_shape(self):
+        live = prepare.load_piece("pixel_midnight").live
+        midnight = datetime(2027, 1, 1, 1, tzinfo=timezone.utc)  # Praia
+        scenes = [live(187, 140, midnight - timedelta(seconds=left))[2] for left in (3000, 400, 290, 190, 121, 120, 119, 1, -1)]
+        self.assertEqual(scenes, ["Praia countdown", "Praia countdown", "Praia countdown, 5 MIN", "Praia countdown, 4 MIN",
+                                  "Praia countdown, 3 MIN"] + ["Praia countdown, last 2 minutes"] * 3 + ["Praia new year"])
 
     def test_midnight_countdown_follows_the_clock(self):
         piece = prepare.load_piece("pixel_midnight")
