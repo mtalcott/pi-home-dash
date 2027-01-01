@@ -242,10 +242,10 @@ class DashArtTest(unittest.TestCase):
     def test_midnight_window_is_five_minutes_before_to_two_after(self):
         window = prepare.load_piece("pixel_midnight").window
         at = lambda h, m, day=31, month=12, year=2026: window(datetime(year, month, day, h, m, tzinfo=timezone.utc))
-        self.assertEqual(at(23, 50), (300, 720))  # Reykjavik is next, at 00:00 UTC
-        self.assertEqual(at(23, 57), (-120, 300))
-        self.assertEqual(at(0, 1, 1, 1, 2027), (-360, 60))  # still celebrating
-        self.assertEqual(at(0, 3, 1, 1, 2027), (52 * 60, 59 * 60))  # Praia, at 01:00 UTC
+        self.assertEqual(at(23, 50), (300, 719))  # Reykjavik is next, at 00:00 UTC
+        self.assertEqual(at(23, 57), (-120, 299))
+        self.assertEqual(at(0, 1, 1, 1, 2027), (-360, 59))  # still celebrating
+        self.assertEqual(at(0, 3, 1, 1, 2027), (52 * 60, 59 * 60 - 1))  # Praia, at 01:00 UTC
         self.assertGreater(at(12, 0, 1, 1, 2027)[0], 300 * 86400)  # over until next year
 
     def test_live_piece_cuts_in_and_the_playlist_resumes_with_the_next_item(self):

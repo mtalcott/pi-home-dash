@@ -79,8 +79,11 @@ def moment(now):
                 return place, left, year
 
 
-def window(now, before=300, after=120):
-    """Return (seconds until the next countdown should cut in, seconds until it should end)."""
+def window(now, before=300, after=119):
+    """Return (seconds until the next countdown should cut in, seconds until it should end).
+
+    It ends just before the next fireworks picture is due, which would only flash by.
+    """
     lefts = [(datetime(year, 1, 1, tzinfo=timezone.utc) - timedelta(hours=place.offset) - now).total_seconds()
              for year in (now.year, now.year + 1) for place in PLACES]
     left = min(left for left in lefts if left > -after)
