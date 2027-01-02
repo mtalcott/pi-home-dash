@@ -60,7 +60,7 @@ def render(width, height):
 - Draw to the size you are given. It is the visible area, not the full screen.
 - Yield one frame for a still image, and up to 240 for an animation. Make the last frame lead back into the first.
 - The first frame is what stays on screen after the animation rests, so make it the best one.
-- Keep movement in one compact area. Each frame sends the smallest rectangle that holds every change, so two small things moving in opposite corners cost as much as the whole screen.
+- Keep movement in one compact area. Each frame sends only the strips that changed, but they run the full width between the changes, so things moving side by side at opposite edges cost more than things moving close together. Every frame also takes about 0.2 seconds to draw, so big steps and fewer frames keep a loop at the right speed.
 - Use mode `L` for shading, which is dithered for you, or mode `1` for exact control.
 - Add `GRAY = True` to a still piece to show it in 16 grays.
 - After a run, `status` shows `draw_seconds_per_frame`, which is the fastest the display could go.
