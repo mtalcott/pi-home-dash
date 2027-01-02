@@ -5,6 +5,7 @@ import random
 from art.pixel import Grid
 
 TITLE = "Pixel dragon"
+STILL = 18
 FRAMES = 72
 
 

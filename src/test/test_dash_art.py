@@ -239,6 +239,29 @@ class DashArtTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 dash_art.main(["playlist", "remove", "../mix"])
 
+    def test_stills_playlist_shows_the_chosen_frame_as_dots(self):
+        _, frames = prepare.open_piece("puppy_ball", self.settings, still=True)
+        (still, _), = frames
+        left, top, right, bottom = self.settings.visible_box
+        drawn = list(prepare.load_piece("puppy_ball").render(right - left, bottom - top))
+        chosen, = prepare.compose([drawn[prepare.load_piece("puppy_ball").STILL]], self.settings)
+        self.assertEqual(still.tobytes(), chosen[0].tobytes())
+
+        with mock.patch.object(dash_art, "load_settings", return_value=self.settings):
+            dash_art.main(["playlist", "save", "calm", "puppy_ball", "late_shadow", "--stills", "--dots", "--each", "1m"])
+            dash_art.main(["playlist", "play", "calm"])
+            request = self.store.current()
+            self.assertEqual(request["each"], 60)
+            for number in range(2):
+                (png, _), = self.store.load_item(request, number)  # one frame each
+                self.assertLessEqual(len(set(ArtPlayer._decode(png).tobytes())), 2)
+            dash_art.main(["playlist", "play", "calm", "--each", "2m"])
+            self.assertEqual(self.store.current()["each"], 120)
+
+            dash_art.main(["playlist", "save", "plain", "late_shadow"])
+            dash_art.main(["playlist", "play", "plain"])
+            self.assertEqual(self.store.current()["each"], 600)
+
     def test_midnight_window_is_five_minutes_before_to_two_after(self):
         window = prepare.load_piece("pixel_midnight").window
         at = lambda h, m, day=31, month=12, year=2026: window(datetime(year, month, day, h, m, tzinfo=timezone.utc))
@@ -351,6 +374,7 @@ class DashArtTest(unittest.TestCase):
                     self.assertIn(image.mode, ("1", "L"))
                     self.assertGreater(ms, 0)
                 self.assertTrue(1 <= count <= prepare.MAX_FRAMES)
+                self.assertTrue(0 <= getattr(piece, "STILL", 0) < count)
 
     def test_area_command_updates_env_file(self):
         settings = Settings()

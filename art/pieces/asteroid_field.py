@@ -8,6 +8,7 @@ from PIL import ImageDraw
 from art.draw import canvas, disc, place, polar
 
 TITLE = "Asteroid field"
+STILL = 36
 FRAMES = 60
 
 

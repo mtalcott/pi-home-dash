@@ -8,6 +8,7 @@ from art.critters import Pen
 from art.draw import canvas, disc, stars
 
 TITLE = "Duck family"
+STILL = 6
 FRAMES = 48
 
 

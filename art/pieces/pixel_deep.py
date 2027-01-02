@@ -5,6 +5,7 @@ import random
 from art.pixel import Grid, pad
 
 TITLE = "Pixel deep sea"
+STILL = 33
 FRAMES = 80
 
 SUB = pad([

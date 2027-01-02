@@ -7,6 +7,7 @@ from PIL import ImageDraw
 from art.draw import canvas, disc, place, polar, smooth, stars
 
 TITLE = "Night convoy"
+STILL = 30
 
 
 def liner(d, x, y, s, t):

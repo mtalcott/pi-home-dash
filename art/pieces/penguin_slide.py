@@ -8,6 +8,7 @@ from art.critters import Pen
 from art.draw import canvas, disc, stars
 
 TITLE = "Penguin slide"
+STILL = 22
 FRAMES = 48
 
 

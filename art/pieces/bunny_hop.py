@@ -8,6 +8,7 @@ from art.critters import Pen
 from art.draw import canvas, disc
 
 TITLE = "Bunny hop"
+STILL = 70
 FRAMES = 72
 HOPS = 9
 

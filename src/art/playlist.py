@@ -27,8 +27,11 @@ class PlaylistStore:
     def names(self):
         return sorted(p.parent.name for p in self.root.glob("[A-Za-z0-9]*/playlist.json"))
 
-    def save(self, name, items, fit="contain", gray=False):
-        """Save a playlist, replacing one with the same name. Returns True if it replaced one."""
+    def save(self, name, items, fit="contain", gray=False, **options):
+        """Save a playlist, replacing one with the same name. Returns True if it replaced one.
+
+        options are stills, dots, and each (seconds), which play uses unless told otherwise.
+        """
         folder = self._folder(name)
         self.root.mkdir(parents=True, exist_ok=True)
         # Built beside the real one, so a bad item leaves any old playlist alone.
@@ -49,7 +52,7 @@ class PlaylistStore:
                 else:
                     raise ValueError(f"{item!r} is not an image file or an art piece")
             (draft / "playlist.json").write_text(
-                json.dumps({"fit": fit, "gray": gray, "items": entries}, indent=2), encoding="utf-8")
+                json.dumps({"fit": fit, "gray": gray, **options, "items": entries}, indent=2), encoding="utf-8")
             replaced = folder.exists()
             if replaced:
                 shutil.rmtree(folder)
@@ -75,11 +78,13 @@ class PlaylistStore:
     def open_items(self, name, settings, dots=False):
         """Yield (title, full-screen frames) for each item, one at a time."""
         saved = self.load(name)
+        dots = dots or saved.get("dots", False)
         for entry in saved["items"]:
             label = entry.get("piece") or entry["title"]
             try:
                 if "piece" in entry:
-                    title, frames = prepare.open_piece(entry["piece"], settings, fit=saved["fit"], dots=dots)
+                    title, frames = prepare.open_piece(entry["piece"], settings, fit=saved["fit"], dots=dots,
+                                                      still=saved.get("stills", False))
                 else:
                     title = entry["title"]
                     frames = prepare.compose(prepare.load_file(self._folder(name) / entry["file"]), settings,

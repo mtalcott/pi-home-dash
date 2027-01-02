@@ -8,6 +8,7 @@ from art.critters import Pen, dog
 from art.draw import canvas, disc
 
 TITLE = "Puppy and ball"
+STILL = 8
 FRAMES = 32
 
 

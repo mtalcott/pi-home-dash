@@ -5,6 +5,7 @@ import random
 from art.pixel import Grid, pad
 
 TITLE = "Pixel reef"
+STILL = 64
 FRAMES = 96
 
 STRIPED = pad([

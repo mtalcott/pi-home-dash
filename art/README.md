@@ -33,6 +33,8 @@ python src/dash_art.py playlist remove evening
 - Each item starts with one full refresh (a clear, then one draw), animates for `--animate-for`, then rests until `--each` is up.
 - `save` copies image files, so you can move the originals. Saving the same name again replaces the list. `--gray` uses 16 grays for still image files, and `--fit cover` fills the area.
 - `play` prepares every item before it starts, so a long list takes a while on the Pi. A bad item stops it with an error, and whatever was showing stays.
+- `--stills` shows one good frame of each animated piece instead of the animation. Small updates leave streaks and traces on some screens, and a still gets a full clear and one clean draw.
+- `save` can also keep `--dots` and `--each`, so `play` needs only the name: `playlist save quiet star_fleet koi_pond --stills --dots --each 2m`.
 - `--dots` draws grays as fine black and white dots, for when the screen shows some grays wrong.
 - `--cut-in pixel_midnight` pauses the playlist for the countdown, from 5 minutes before each midnight around the world until 2 minutes after. Any live piece can do this if it has `window(now)`, which returns the seconds until it should start and end.
 - Playlists are saved in `art/playlists` on that device. They are not in git.
@@ -62,6 +64,7 @@ def render(width, height):
 - The first frame is what stays on screen after the animation rests, so make it the best one.
 - Keep movement in one compact area. Each frame sends only the strips that changed, but they run the full width between the changes, so things moving side by side at opposite edges cost more than things moving close together. Every frame also takes about 0.2 seconds to draw, so big steps and fewer frames keep a loop at the right speed.
 - Use mode `L` for shading, which is dithered for you, or mode `1` for exact control.
+- Add `STILL = 12` to an animated piece to choose the frame that a `--stills` playlist shows. Without it, that is the first frame, number 0.
 - Add `GRAY = True` to a still piece to show it in 16 grays.
 - After a run, `status` shows `draw_seconds_per_frame`, which is the fastest the display could go.
 

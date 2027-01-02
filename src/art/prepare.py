@@ -30,14 +30,18 @@ def load_piece(name):
     return module
 
 
-def open_piece(name, settings, fit="contain", gray=False, dots=False):
+def open_piece(name, settings, fit="contain", gray=False, dots=False, still=False):
     """Return (title, full-screen frames) for a named piece.
 
     GRAY = True in a piece turns grays on. dots draws them as black and white dots anyway.
+    still keeps one frame of an animation: number STILL in the piece, or the first.
     """
     piece = load_piece(name)
     left, top, right, bottom = settings.visible_box
     frames = piece.render(right - left, bottom - top)
+    if still:
+        frames = itertools.islice(frames, getattr(piece, "STILL", 0), None)
+        frames = itertools.islice(frames, 1)
     return piece.TITLE, compose(frames, settings, fit=fit, gray=not dots and (gray or getattr(piece, "GRAY", False)))
 
 

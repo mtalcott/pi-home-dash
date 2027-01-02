@@ -5,6 +5,7 @@ import random
 from art.pixel import Grid, pad
 
 TITLE = "Pixel quest"
+STILL = 28
 FRAMES = 96
 
 WALKER = [pad(rows) for rows in ([

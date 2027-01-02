@@ -5,6 +5,7 @@ import random
 from art.pixel import Grid, pad
 
 TITLE = "Pixel rainy street"
+STILL = 5
 FRAMES = 60
 
 WALKER = [pad(rows) for rows in ([

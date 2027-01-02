@@ -6,6 +6,7 @@ from art.draw import canvas, disc, place, polar
 from art.newyear import coming_year, text
 
 TITLE = "New Year's toast"
+STILL = 3
 FRAMES = 36
 
 

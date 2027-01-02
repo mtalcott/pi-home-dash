@@ -69,7 +69,8 @@ def announced(items, total):
 def run_playlist(args, settings, store):
     playlists = PlaylistStore(settings)
     if args.action == "save":
-        replaced = playlists.save(args.name, args.items, fit=args.fit, gray=args.gray)
+        replaced = playlists.save(args.name, args.items, fit=args.fit, gray=args.gray,
+                                  stills=args.stills, dots=args.dots, each=args.each)
         print(f"{'Replaced' if replaced else 'Saved'} {args.name}: {', '.join(playlists.titles(args.name))}")
     elif args.action == "list":
         print("\n".join(f"{name}: {', '.join(playlists.titles(name))}" for name in playlists.names())
@@ -80,8 +81,9 @@ def run_playlist(args, settings, store):
     elif args.action == "play":
         if args.cut_in and not hasattr(prepare.load_piece(args.cut_in), "window"):
             raise ValueError(f"{args.cut_in} has no window(), so it cannot cut in")
+        each = args.each or playlists.load(args.name).get("each") or duration("10m")
         items = announced(playlists.open_items(args.name, settings, dots=args.dots), len(playlists.titles(args.name)))
-        count = len(store.submit_items(args.name, items, args.show_for, args.animate_for, each=args.each,
+        count = len(store.submit_items(args.name, items, args.show_for, args.animate_for, each=each,
                                        playlist=args.name, shuffle=args.shuffle, cut_in=args.cut_in))
         print(f"Queued {args.name} ({count} item{'s' if count > 1 else ''}). "
               "The dashboard picks it up when its current update ends.")
@@ -125,12 +127,15 @@ def main(argv=None):
     save.add_argument("--fit", choices=("contain", "cover"), default="contain",
                       help="contain shows everything, cover fills the area and crops")
     save.add_argument("--gray", action="store_true", help="use 16 grays for the still image files")
+    save.add_argument("--stills", action="store_true", help="show one still frame of each animated piece")
+    save.add_argument("--dots", action="store_true", help="always draw grays as fine black and white dots")
+    save.add_argument("--each", type=turn_length, help="how long each item stays up, unless play says otherwise")
     actions.add_parser("list", help="list the saved playlists")
     actions.add_parser("remove", help="delete a saved playlist").add_argument("name")
     play = actions.add_parser("play", help="loop through a playlist")
     play.add_argument("name")
-    play.add_argument("--each", type=turn_length, default=duration("10m"),
-                      help="how long each item stays up (default: 10m)")
+    play.add_argument("--each", type=turn_length,
+                      help="how long each item stays up (default: as saved, or 10m)")
     play.add_argument("--animate-for", type=duration, default=duration("5m"),
                       help="how long an item animates before resting on a still frame (default: 5m)")
     play.add_argument("--for", dest="show_for", type=duration, default=None,

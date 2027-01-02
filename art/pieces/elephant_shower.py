@@ -8,6 +8,7 @@ from art.critters import Pen
 from art.draw import canvas, disc
 
 TITLE = "Elephant shower"
+STILL = 13
 FRAMES = 40
 
 

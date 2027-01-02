@@ -5,6 +5,7 @@ import random
 from art.pixel import Grid, pad
 
 TITLE = "Pixel farm"
+STILL = 55
 FRAMES = 60
 
 HEN = (pad([

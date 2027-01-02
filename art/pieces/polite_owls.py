@@ -7,6 +7,7 @@ from PIL import ImageDraw
 from art.draw import canvas, disc, place, polar, smooth, stars
 
 TITLE = "Polite owls"
+STILL = 25
 OWLS = 7
 FRAMES = 28
 
