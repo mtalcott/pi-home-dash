@@ -33,14 +33,14 @@ class DashboardUpdateTest(unittest.TestCase):
                 self.assertTrue(driver.update(Image.new("L", (200, 100), 255), force_full_refresh=force))
         return [c for c in panel.mock_calls if c[0] in ("clear", "draw_full", "draw_partial")]
 
-    def test_regular_update_sends_only_what_changed_by_default(self):
+    def test_regular_update_redraws_the_whole_screen_without_a_clear_by_default(self):
         with mock.patch.dict(os.environ):
             os.environ.pop("FULL_SCREEN_UPDATES", None)
-            self.assertEqual(self.calls(), [mock.call.clear(), mock.call.draw_full("GLD16"), mock.call.draw_partial("GLR16")])
+            self.assertEqual(self.calls(), [mock.call.clear(), mock.call.draw_full("GLD16"), mock.call.draw_full("GLR16")])
 
-    def test_setting_redraws_the_whole_screen_without_a_clear(self):
-        self.assertEqual(self.calls(FULL_SCREEN_UPDATES="true"),
-                         [mock.call.clear(), mock.call.draw_full("GLD16"), mock.call.draw_full("GLR16")])
+    def test_setting_can_send_only_what_changed(self):
+        self.assertEqual(self.calls(FULL_SCREEN_UPDATES="false"),
+                         [mock.call.clear(), mock.call.draw_full("GLD16"), mock.call.draw_partial("GLR16")])
 
     def test_animation_frames_send_only_changed_strips(self):
         size, memory, sent, shown = (400, 300), Image.new("L", (400, 300), 255), [], []

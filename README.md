@@ -23,7 +23,7 @@ A DIY e-ink display for home with smart calendar functionality, similar to Skyli
 
 ### Key Features
 1. **Persistent Browser**: Keeps a background Chromium instance running to significantly reduce render latency. 
-2. **Dual Refresh Modes**: Switches between partial updates (for clock/time) and full refreshes (to clear ghosting).
+2. **Dual Refresh Modes**: Switches between partial updates (for clock/time) and full refreshes (to clear ghosting). Regular updates redraw the whole screen, because small ones leave stripes on some panels. Set `FULL_SCREEN_UPDATES=false` to send only the area that changed.
 3. **Resilience**: Automatic failure recovery and daily browser restarts to maintain system health.
 
 ## Installation

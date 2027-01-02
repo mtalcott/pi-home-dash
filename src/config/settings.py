@@ -80,7 +80,7 @@ class Settings:
 
         # E-ink display specific settings
         "full_update_interval": 3600,    # 1 hour
-        "full_screen_updates": False,    # redraw the whole screen, not just what changed, on each update
+        "full_screen_updates": True,     # redraw the whole screen, not just what changed, on each update
         "eink_ghosting_prevention": True,
 
         # Display driver settings
