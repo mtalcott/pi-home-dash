@@ -183,11 +183,8 @@ $HOME/pi-home-dash/logs/*.log {
     delaycompress
     missingok
     notifempty
-    create 644 $USER $USER
-    postrotate
-        # Send SIGUSR1 to the application to reopen log files if needed
-        systemctl reload-or-restart pi-home-dash.service > /dev/null 2>&1 || true
-    endscript
+    # The app keeps its log file open. Emptying the file in place avoids a restart at midnight.
+    copytruncate
 }
 EOF
     

@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 # Add src directory to Python path
 sys.path.insert(0, str(Path(__file__).parent))
 
+from art.player import ArtPlayer
 from config.settings import Settings
 from dashboard.renderer import DashboardRenderer
 from dashboard.mock_renderer import MockDashboardRenderer
@@ -51,6 +52,7 @@ class PiHomeDashboard:
         # Initialize display driver (IT8951 or mock based on settings)
         # IT8951Driver handles mock mode internally based on settings.display_type
         self.display = IT8951Driver(self.settings)
+        self.art = ArtPlayer(self.settings, self.display)
         
         # Persistent browser state
         self.persistent_browser_enabled = False
@@ -452,8 +454,10 @@ class PiHomeDashboard:
         """Run the dashboard in continuous mode with periodic updates."""
         self.logger.info("Starting continuous dashboard mode...")
 
-        # Show initializing message with mode and friendly timestamp
-        self._show_initializing_message()
+        # Show initializing message with mode and friendly timestamp,
+        # unless art is queued: then a restart goes straight to the art.
+        if not self.art.store.current():
+            self._show_initializing_message()
 
         is_first_update = True
         intended_update_time = None
@@ -461,6 +465,12 @@ class PiHomeDashboard:
 
         try:
             while True:
+                # Art takes over the screen until it expires or is stopped.
+                # Coming back counts as a first update, which forces a full refresh.
+                if self.art.play_pending():
+                    is_first_update = True
+                    intended_update_time = None
+
                 now = datetime.now()
                 monotonic_now = time.monotonic()
                 
@@ -504,7 +514,7 @@ class PiHomeDashboard:
 
                 if time_until_next_update > 0:
                     self.logger.info(f"Update completed, waiting {time_until_next_update:.2f} seconds until next update at {next_update_time.strftime('%H:%M:%S')}...")
-                    time.sleep(time_until_next_update)
+                    self.art.wait(time_until_next_update)
                 else:
                     self.logger.warning(f"Update took longer than expected, next update is {abs(time_until_next_update):.2f} seconds overdue")
 

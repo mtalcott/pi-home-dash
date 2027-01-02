@@ -57,6 +57,12 @@ class Settings:
         "display_height": 200,
         "display_rotation": 0,  # 0, 90, 180, 270 degrees
 
+        # Pixels hidden behind the picture frame on each edge (used by dash art)
+        "visible_inset_left": 0,
+        "visible_inset_top": 0,
+        "visible_inset_right": 0,
+        "visible_inset_bottom": 0,
+
         # Update intervals (in seconds)
         "update_interval": 60,           # 1 minute
 
@@ -74,6 +80,7 @@ class Settings:
 
         # E-ink display specific settings
         "full_update_interval": 3600,    # 1 hour
+        "full_screen_updates": True,     # redraw the whole screen, not just what changed, on each update
         "eink_ghosting_prevention": True,
 
         # Display driver settings
@@ -102,6 +109,11 @@ class Settings:
         self.display_height = self.DEFAULTS["display_height"]
         self.display_rotation = self.DEFAULTS["display_rotation"]
 
+        self.visible_inset_left = self.DEFAULTS["visible_inset_left"]
+        self.visible_inset_top = self.DEFAULTS["visible_inset_top"]
+        self.visible_inset_right = self.DEFAULTS["visible_inset_right"]
+        self.visible_inset_bottom = self.DEFAULTS["visible_inset_bottom"]
+
         self.update_interval = self.DEFAULTS["update_interval"]
 
         self.dashboard_type = self.DEFAULTS["dashboard_type"]
@@ -116,6 +128,7 @@ class Settings:
         self.browser_timeout = self.DEFAULTS["browser_timeout"]
 
         self.full_update_interval = self.DEFAULTS["full_update_interval"]
+        self.full_screen_updates = self.DEFAULTS["full_screen_updates"]
         self.eink_ghosting_prevention = self.DEFAULTS["eink_ghosting_prevention"]
 
         self.display_type = self.DEFAULTS["display_type"]
@@ -160,10 +173,17 @@ class Settings:
 
         # E-ink display settings
         self.full_update_interval = _get_env_int("FULL_UPDATE_INTERVAL", self.full_update_interval)
+        self.full_screen_updates = _get_env_bool("FULL_SCREEN_UPDATES", self.full_screen_updates)
 
         # Display geometry
         self.display_width = _get_env_int("DISPLAY_WIDTH", self.display_width)
         self.display_height = _get_env_int("DISPLAY_HEIGHT", self.display_height)
+
+        # Area hidden by the picture frame
+        self.visible_inset_left = _get_env_int("VISIBLE_INSET_LEFT", self.visible_inset_left)
+        self.visible_inset_top = _get_env_int("VISIBLE_INSET_TOP", self.visible_inset_top)
+        self.visible_inset_right = _get_env_int("VISIBLE_INSET_RIGHT", self.visible_inset_right)
+        self.visible_inset_bottom = _get_env_int("VISIBLE_INSET_BOTTOM", self.visible_inset_bottom)
 
         # Display driver type
         self.display_type = _get_env_str("DISPLAY_TYPE", self.display_type)
@@ -180,6 +200,21 @@ class Settings:
                 self.it8951_rotate = int(rotate_env)
             except ValueError:
                 pass  # Keep default value
+
+    @property
+    def visible_box(self):
+        """Area not hidden by the picture frame, as (left, top, right, bottom)."""
+        box = (
+            self.visible_inset_left,
+            self.visible_inset_top,
+            self.display_width - self.visible_inset_right,
+            self.display_height - self.visible_inset_bottom,
+        )
+        if min(self.visible_inset_left, self.visible_inset_top,
+               self.visible_inset_right, self.visible_inset_bottom) < 0 \
+                or box[0] >= box[2] or box[1] >= box[3]:
+            raise ValueError(f"VISIBLE_INSET_* values leave no usable area: {box}")
+        return box
 
     def _ensure_directory_writable(self, directory: Path):
         """Ensure directory exists and is writable by current user."""

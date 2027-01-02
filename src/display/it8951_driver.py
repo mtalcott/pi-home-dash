@@ -6,7 +6,7 @@ Provides direct control over IT8951 controller for enhanced partial refresh capa
 import logging
 import time
 import os
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 from typing import Optional, Tuple, Union
 
 try:
@@ -16,6 +16,32 @@ try:
 except ImportError:
     IT8951_AVAILABLE = False
     logging.warning("IT8951 library not available - running in simulation mode")
+
+
+STRIP_ROWS = 16
+# Starting another strip takes about as long as sending this many pixels (12 ms at 16 MHz).
+STRIP_COST = 48000
+
+
+def changed_strips(before, after):
+    """Return boxes that cover every changed pixel, chosen to be quick to send."""
+    change = ImageChops.difference(before, after)
+    strips = []
+    for top in range(0, change.height, STRIP_ROWS):
+        bottom = min(top + STRIP_ROWS, change.height)
+        box = change.crop((0, top, change.width, bottom)).getbbox()
+        if not box:
+            continue
+        new = (box[0] // 8 * 8, top, min(-(-box[2] // 8) * 8, change.width), bottom)
+        if strips:
+            old = strips[-1]
+            both = (min(old[0], new[0]), old[1], max(old[2], new[2]), bottom)
+            area = lambda b: (b[2] - b[0]) * (b[3] - b[1])
+            if area(both) <= area(old) + area(new) + STRIP_COST:
+                strips[-1] = both
+                continue
+        strips.append(new)
+    return strips
 
 
 class IT8951Driver:
@@ -49,7 +75,7 @@ class IT8951Driver:
     def _init_display(self):
         """Initialize the IT8951 display."""
         try:
-            self.logger.info(f"Initializing IT8951 display with VCOM={self.settings.it8951_vcom}V, SPI_HZ={self.settings.it8951_spi_hz:,}Hz ({self.settings.it8951_spi_hz/1000000:.0f}MHz), Mirror={self.settings.it8951_mirror}, Rotate={self.settings.it8951_rotate}")
+            self.logger.info(f"Initializing IT8951 display with VCOM={self.settings.it8951_vcom}V, SPI_HZ={self.settings.it8951_spi_hz:,}Hz ({self.settings.it8951_spi_hz/1000000:.0f}MHz), Mirror={self.settings.it8951_mirror}, Rotate={self.settings.it8951_rotate}, Full-screen updates={self.settings.full_screen_updates}")
             
             # Initialize the display using settings
             self.display = AutoEPDDisplay(
@@ -157,7 +183,11 @@ class IT8951Driver:
                 else:
                     # Full area partial refresh
                     self.display.frame_buf.paste(processed_image, (0, 0))
-                    self.display.draw_partial(constants.DisplayModes.GLR16)
+                    if self.settings.full_screen_updates:
+                        # On some panels, updating a small area fades the rest of its columns.
+                        self.display.draw_full(constants.DisplayModes.GLR16)
+                    else:
+                        self.display.draw_partial(constants.DisplayModes.GLR16)
                 
                 self.partial_refresh_count += 1
                 self.logger.debug(f"Partial refresh completed with GLR16 mode, count now: {self.partial_refresh_count}")
@@ -186,6 +216,54 @@ class IT8951Driver:
         """
         return self.update(image, force_full_refresh=False, region=region)
     
+    def update_fast(self, image: Image.Image) -> bool:
+        """Draw one pure black and white animation frame with the fast A2 mode.
+
+        Only the strips that changed are sent, and then the area around them is
+        refreshed once. A2 leaves some ghosting, so
+        callers should finish with update_scene().
+        """
+        if self.mock_mode or not IT8951_AVAILABLE:
+            self.last_image = image
+            return True
+        if not self.hardware_initialized:
+            self.logger.error("Hardware not initialized")
+            return False
+        try:
+            self.display.frame_buf.paste(self._process_image(image), (0, 0))
+            self._draw_strips(constants.DisplayModes.A2)
+            self.last_update_time = time.time()
+            return True
+        except Exception as e:
+            self.logger.error(f"Error drawing animation frame: {e}")
+            return False
+
+    def _draw_strips(self, mode):
+        """Like the library's draw_partial, which sends one rectangle around every change."""
+        panel = self.display
+        if panel.prev_frame is None:
+            panel.draw_full(mode)
+            return
+        frame = panel._get_frame_buf()
+        strips = changed_strips(panel.prev_frame, frame)
+        if strips:
+            panel.epd.wait_display_ready()
+            for box in strips:
+                panel.epd.load_img_area(frame.crop(box).tobytes(), xy=box[:2], dims=(box[2] - box[0], box[3] - box[1]),
+                                        pixel_format=constants.PixelModes.M_4BPP)
+            left, right = min(b[0] for b in strips), max(b[2] for b in strips)
+            top, bottom = strips[0][1], strips[-1][3]
+            panel.epd.display_area((left, top), (right - left, bottom - top), mode)
+        panel.prev_frame = frame
+
+    def update_scene(self, image: Image.Image) -> bool:
+        """Draw a new picture on a clean screen: one clear, then one GLD16 draw.
+
+        Single updates without the clear were tried on the real screen. GC16 did
+        not render well, and GLD16 left the previous picture showing through.
+        """
+        return self.update(image, force_full_refresh=True)
+
     def _process_image(self, image: Image.Image) -> Image.Image:
         """Process image for optimal display on IT8951."""
         try:
