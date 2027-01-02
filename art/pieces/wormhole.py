@@ -5,6 +5,7 @@ import math
 from PIL import Image, ImageDraw
 
 TITLE = "Wormhole"
+STILL = 12
 FRAMES = 48
 FRAME_MS = 160
 RINGS = 15

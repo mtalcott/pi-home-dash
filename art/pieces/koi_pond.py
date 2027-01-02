@@ -7,6 +7,7 @@ from PIL import ImageDraw
 from art.draw import canvas, disc, polar, smooth
 
 TITLE = "Koi pond"
+STILL = 30
 FRAMES = 60
 
 

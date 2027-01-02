@@ -6,6 +6,7 @@ import random
 from PIL import Image, ImageDraw
 
 TITLE = "Moon lighthouse"
+STILL = 30
 FRAMES = 60
 FRAME_MS = 180
 

@@ -8,6 +8,7 @@ from PIL import ImageDraw
 from art.draw import canvas, disc, place, polar, stars
 
 TITLE = "Moon landing"
+STILL = 64
 FRAMES = 80
 
 

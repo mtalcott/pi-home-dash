@@ -8,6 +8,7 @@ from PIL import ImageDraw
 from art.draw import canvas, disc, place, smooth
 
 TITLE = "Rocket launch"
+STILL = 5
 FRAMES = 70
 
 

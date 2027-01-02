@@ -7,6 +7,7 @@ from PIL import ImageDraw
 from art.draw import canvas, disc, place, polar
 
 TITLE = "Steam train"
+STILL = 80
 FRAMES = 96
 
 

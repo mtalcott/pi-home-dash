@@ -8,6 +8,7 @@ from art.critters import Pen, cat
 from art.draw import canvas, disc, stars
 
 TITLE = "Kitten and yarn"
+STILL = 12
 FRAMES = 32
 
 

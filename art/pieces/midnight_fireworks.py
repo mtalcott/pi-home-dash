@@ -8,6 +8,7 @@ from art.draw import canvas, disc, polar, stars
 from art.newyear import coming_year, text
 
 TITLE = "Midnight fireworks"
+STILL = 4
 FRAMES = 60
 
 

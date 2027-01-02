@@ -7,6 +7,7 @@ from PIL import ImageDraw
 from art.draw import canvas, disc, place, smooth, stars
 
 TITLE = "Campfire"
+STILL = 5
 FRAMES = 32
 
 

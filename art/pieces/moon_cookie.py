@@ -7,6 +7,7 @@ from PIL import ImageDraw
 from art.draw import canvas, disc, place, polar, smooth, stars
 
 TITLE = "Moon cookie"
+STILL = 10
 
 
 def render(width, height):

@@ -10,6 +10,7 @@ import random
 from PIL import Image, ImageDraw, ImageOps
 
 TITLE = "Star fleet"
+STILL = 40
 FRAMES = 42
 FRAME_MS = 500
 PACE = 5  # how far flapping, turning, and flames move on in one frame

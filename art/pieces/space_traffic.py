@@ -8,6 +8,7 @@ from PIL import ImageDraw
 from art.draw import canvas, disc, place, stars
 
 TITLE = "Space traffic"
+STILL = 50
 FRAMES = 150
 FRAME_MS = 150
 

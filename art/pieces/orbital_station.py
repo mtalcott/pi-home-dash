@@ -8,6 +8,7 @@ from PIL import ImageDraw
 from art.draw import canvas, disc, place, polar, stars
 
 TITLE = "Orbital station"
+STILL = 67
 FRAMES = 72
 TILT = 0.42
 
